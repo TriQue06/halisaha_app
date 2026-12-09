@@ -396,7 +396,7 @@ class SupabaseRepository {
   Future<List<AppNotification>> fetchNotifications({int limit = 100}) async {
     final List<dynamic> rows = await _client
         .from('notifications')
-        .select('id, type, title, body, is_read, created_at, match_id')
+        .select('id, type, title, body, is_read, created_at, match_id, team_id')
         .order('created_at', ascending: false)
         .limit(limit);
 

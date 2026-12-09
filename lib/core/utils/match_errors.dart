@@ -19,6 +19,37 @@ String turkishMatchError(Object error) {
     if (text.contains('yalnizca rakip takimin kaptani onaylayabilir')) {
       return 'Sonucu yalnızca skoru girmeyen takımın kaptanı onaylayabilir.';
     }
+    // --- Takım üyeliği (davet kodu) ---
+    if (text.contains('davet kodu gecersiz')) {
+      return 'Davet kodu geçersiz. Kodu kaptanından tekrar iste; yenilenmiş olabilir.';
+    }
+    if (text.contains('zaten kaptanisin')) {
+      return 'Bu takımın zaten kaptanısın.';
+    }
+    if (text.contains('zaten bu takimin uyesisin')) {
+      return 'Zaten bu takımın üyesisin.';
+    }
+    if (text.contains('uye sinirina')) {
+      return 'Takım üye sınırına ulaştı.';
+    }
+    if (text.contains('baska bir uyeye bagli')) {
+      return 'Bu isim başka bir üyeye bağlı. Başka bir seçenek seç ya da kaptanına haber ver.';
+    }
+    if (text.contains('kadrosunda yok')) {
+      return 'Seçtiğin isim artık kadroda değil. Listeyi yenileyip tekrar dene.';
+    }
+    if (text.contains('profilinde adin olmali')) {
+      return 'Kadroya eklenmek için profilinde adın olmalı.';
+    }
+    if (text.contains('kendini ekleyemezsin')) {
+      return 'Kadro dolu (en fazla 30 oyuncu). Kadrodaki ismini seç ya da sadece takip et.';
+    }
+    if (text.contains('uyelerini yalnizca takim')) {
+      return 'Üye listesini yalnızca takımın kaptanı ve üyeleri görebilir.';
+    }
+    if (text.contains('takimin uyesi degilsin')) {
+      return 'Bu takımın üyesi değilsin.';
+    }
     if (error.code == '42501' || text.contains('insufficient_privilege')) {
       return 'Bu işlem için yetkin yok. Yalnızca takım kaptanı yapabilir.';
     }

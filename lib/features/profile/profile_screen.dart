@@ -11,6 +11,7 @@ import '../../core/utils/match_errors.dart';
 import '../auth/complete_profile_screen.dart';
 import '../settings/settings_screen.dart';
 import '../shell/main_shell.dart';
+import '../teams/join_team_screen.dart';
 import '../teams/team_form_screen.dart';
 import '../teams/team_profile_screen.dart';
 import 'goalkeeper_profile_editor.dart';
@@ -334,20 +335,33 @@ class _MyTeamsTab extends ConsumerWidget {
     }
 
     final List<Team> teams = teamsAsync.valueOrNull ?? const <Team>[];
+    // Davet koduyla katıldığım takımlar (kaptan değilim). Yüklenemezse
+    // kaptan takımları yine de gösterilir.
+    final List<Team> memberTeams = ref.watch(memberTeamsProvider).valueOrNull ?? const <Team>[];
     final Widget goToPitches = FilledButton.icon(
       onPressed: () => ref.read(selectedTabProvider.notifier).state = MainTab.pitches.index,
       icon: const Icon(Icons.add_moderator_rounded),
       label: Text(teams.isEmpty ? 'Takım kur' : 'Başka sahaya takım kur'),
     );
+    final Widget joinWithCode = OutlinedButton.icon(
+      onPressed: () => Navigator.of(context).push(
+        MaterialPageRoute<void>(builder: (_) => const JoinTeamScreen()),
+      ),
+      icon: const Icon(Icons.vpn_key_outlined),
+      label: const Text('Davet koduyla katıl'),
+    );
 
-    if (teams.isEmpty) {
+    if (teams.isEmpty && memberTeams.isEmpty) {
       return Center(
         child: EmptyState(
           icon: Icons.shield_outlined,
           title: 'Henüz bir takımın yok',
-          message: 'Bir halı saha seçip takımını kur; o sahadaki takımlara maç '
-              'teklifi gönderebilirsin.',
-          action: goToPitches,
+          message: 'Bir halı saha seçip takımını kur ya da kaptanının verdiği '
+              'davet koduyla takımına katıl.',
+          action: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: <Widget>[goToPitches, const SizedBox(height: 8), joinWithCode],
+          ),
         ),
       );
     }
@@ -355,6 +369,7 @@ class _MyTeamsTab extends ConsumerWidget {
     return RefreshIndicator(
       onRefresh: () async {
         ref.invalidate(myTeamsProvider);
+        ref.invalidate(memberTeamsProvider);
         try {
           await ref.read(myTeamsProvider.future);
         } catch (_) {}
@@ -368,8 +383,24 @@ class _MyTeamsTab extends ConsumerWidget {
               padding: const EdgeInsets.only(bottom: 12),
               child: _TeamSummaryCard(team: team),
             ),
+          if (memberTeams.isNotEmpty) ...<Widget>[
+            Padding(
+              padding: const EdgeInsets.fromLTRB(4, 4, 4, 8),
+              child: Text(
+                'Üyesi olduğun takımlar',
+                style: Theme.of(context).textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w800),
+              ),
+            ),
+            for (final Team team in memberTeams)
+              Padding(
+                padding: const EdgeInsets.only(bottom: 12),
+                child: _TeamSummaryCard(team: team, isMember: true),
+              ),
+          ],
           const SizedBox(height: 4),
           Center(child: goToPitches),
+          const SizedBox(height: 8),
+          Center(child: joinWithCode),
         ],
       ),
     );
@@ -378,14 +409,18 @@ class _MyTeamsTab extends ConsumerWidget {
 
 /// Takımın G/B/M özeti; dokununca takım profili. Kadro eksikse uyarır.
 class _TeamSummaryCard extends ConsumerWidget {
-  const _TeamSummaryCard({required this.team});
+  const _TeamSummaryCard({required this.team, this.isMember = false});
 
   final Team team;
+
+  /// Davet koduyla katıldığım takım (kaptan değilim).
+  final bool isMember;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final ThemeData theme = Theme.of(context);
-    final List<TeamPlayer>? roster = ref.watch(teamRosterProvider(team.id)).valueOrNull;
+    final List<TeamPlayer>? roster =
+        isMember ? null : ref.watch(teamRosterProvider(team.id)).valueOrNull;
 
     return Card(
       clipBehavior: Clip.antiAlias,
@@ -418,7 +453,7 @@ class _TeamSummaryCard extends ConsumerWidget {
                   ),
                   const SizedBox(height: 2),
                   Text(
-                    '${team.played} maç · ${team.points} puan · Kaptan',
+                    '${team.played} maç · ${team.points} puan · ${isMember ? 'Üye' : 'Kaptan'}',
                     style: theme.textTheme.bodySmall
                         ?.copyWith(color: theme.colorScheme.onSurfaceVariant),
                   ),

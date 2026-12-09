@@ -37,6 +37,41 @@ final AutoDisposeFutureProviderFamily<MatchDetail?, String> matchDetailProvider 
   return ref.watch(teamRepositoryProvider).fetchMatchDetail(matchId);
 });
 
+/// Üyesi olduğum (kaptanı olmadığım) takımlar. Kaptan yetkisi gerektiren
+/// hiçbir ekran bu listeyi kullanmaz; [myTeamsProvider] yalnızca kaptanlık.
+final FutureProvider<List<Team>> memberTeamsProvider = FutureProvider<List<Team>>((Ref ref) {
+  ref.watch(sessionProvider);
+  return ref.watch(teamRepositoryProvider).fetchMemberTeams();
+});
+
+/// Bu takımın üyesi miyim? (Kaptan için false.)
+final ProviderFamily<bool, String> isTeamMemberProvider =
+    Provider.family<bool, String>((Ref ref, String teamId) {
+  final List<Team>? teams = ref.watch(memberTeamsProvider).valueOrNull;
+  return teams?.any((Team t) => t.id == teamId) ?? false;
+});
+
+/// Takımın kaptanı ve üyeleri (yalnızca takımdakiler görebilir).
+final AutoDisposeFutureProviderFamily<List<TeamMember>, String> teamMembersProvider =
+    FutureProvider.autoDispose.family<List<TeamMember>, String>((Ref ref, String teamId) {
+  ref.watch(sessionProvider);
+  return ref.watch(teamRepositoryProvider).fetchMembers(teamId);
+});
+
+/// Takımın davet kodu (yalnızca kaptan).
+final AutoDisposeFutureProviderFamily<String, String> teamInviteCodeProvider =
+    FutureProvider.autoDispose.family<String, String>((Ref ref, String teamId) {
+  ref.watch(sessionProvider);
+  return ref.watch(teamRepositoryProvider).fetchInviteCode(teamId);
+});
+
+/// Takımın programlanmış maçları.
+final AutoDisposeFutureProviderFamily<List<UpcomingMatch>, String> teamUpcomingMatchesProvider =
+    FutureProvider.autoDispose.family<List<UpcomingMatch>, String>((Ref ref, String teamId) {
+  ref.watch(sessionProvider);
+  return ref.watch(teamRepositoryProvider).fetchUpcomingMatches(teamId);
+});
+
 /// Saha krallık listesi anahtarı.
 typedef PitchLeadersKey = ({String pitchId, bool byAssists});
 
@@ -79,6 +114,7 @@ class TeamActions {
   Future<void> saveRoster(String teamId, List<RosterEntry> players) async {
     await _repo.saveRoster(teamId, players);
     _ref.invalidate(teamRosterProvider(teamId));
+    _ref.invalidate(teamMembersProvider(teamId)); // çıkarılan isimden üye bağı kalkar
   }
 
   /// Takım adını değiştirir; adın göründüğü tüm listeleri tazeler.
@@ -86,6 +122,7 @@ class TeamActions {
     await _repo.renameTeam(teamId, name);
     _ref.invalidate(teamByIdProvider(teamId));
     _ref.invalidate(myTeamsProvider);
+    _ref.invalidate(memberTeamsProvider);
     _ref.invalidate(teamsForPitchProvider);
     _ref.invalidate(pitchLeadersProvider);
     _ref.invalidate(teamHistoryProvider);
@@ -127,6 +164,43 @@ class TeamActions {
   Future<void> savePlayerStats(String matchId, Map<String, PlayerMatchStats> stats) async {
     await _repo.savePlayerStats(matchId, stats);
     _afterResult(matchId);
+  }
+
+  // --- Üyelik ---------------------------------------------------------
+
+  /// Davet koduyla takıma katılır; takım id'si döner.
+  Future<String> joinTeam(String code, {String? playerId, bool addMe = false}) async {
+    final String teamId = await _repo.joinTeam(code, playerId: playerId, addMe: addMe);
+    _afterMembership(teamId);
+    return teamId;
+  }
+
+  Future<void> leaveTeam(String teamId) async {
+    await _repo.leaveTeam(teamId);
+    _afterMembership(teamId);
+  }
+
+  Future<void> removeMember(String teamId, String userId) async {
+    await _repo.removeMember(teamId, userId);
+    _afterMembership(teamId);
+  }
+
+  Future<void> setMyPlayer(String teamId, String? playerId) async {
+    await _repo.setMyPlayer(teamId, playerId);
+    _afterMembership(teamId);
+  }
+
+  Future<String> resetInviteCode(String teamId) async {
+    final String code = await _repo.resetInviteCode(teamId);
+    _ref.invalidate(teamInviteCodeProvider(teamId));
+    return code;
+  }
+
+  void _afterMembership(String teamId) {
+    _ref.invalidate(memberTeamsProvider);
+    _ref.invalidate(teamMembersProvider(teamId));
+    _ref.invalidate(teamRosterProvider(teamId));
+    _ref.invalidate(teamUpcomingMatchesProvider(teamId));
   }
 
   void _afterResult(String matchId) {

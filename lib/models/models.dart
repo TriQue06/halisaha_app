@@ -864,6 +864,7 @@ class AppNotification {
     required this.isRead,
     required this.createdAt,
     this.matchId,
+    this.teamId,
   });
 
   factory AppNotification.fromRow(Map<String, dynamic> row) {
@@ -876,6 +877,7 @@ class AppNotification {
       createdAt:
           DateTime.tryParse(row['created_at'] as String? ?? '')?.toLocal() ?? DateTime.now(),
       matchId: row['match_id'] as String?,
+      teamId: row['team_id'] as String?,
     );
   }
 
@@ -887,6 +889,9 @@ class AppNotification {
   final DateTime createdAt;
   final String? matchId;
 
+  /// Bildirimin ilgili olduğu takım (ör. "Takımına yeni üye").
+  final String? teamId;
+
   /// "3 dk önce", "2 sa önce", "5 gün önce" biçiminde göreli zaman.
   String get relativeTime {
     final Duration diff = DateTime.now().difference(createdAt);
@@ -896,4 +901,146 @@ class AppNotification {
     if (diff.inDays < 7) return '${diff.inDays} gün önce';
     return DateFormat('d MMM yyyy', 'tr_TR').format(createdAt);
   }
+}
+
+/// Veritabanındaki `match_status` değerinin Dart karşılığı.
+MatchStatus matchStatusFromDb(String? value) => switch (value) {
+      'pending' => MatchStatus.pending,
+      'accepted' => MatchStatus.accepted,
+      'mutually_agreed' => MatchStatus.mutuallyAgreed,
+      'scheduled' => MatchStatus.scheduled,
+      'completed' => MatchStatus.completed,
+      'rejected' => MatchStatus.rejected,
+      'auto_cancelled' => MatchStatus.autoCancelled,
+      _ => MatchStatus.cancelled,
+    };
+
+// =====================================================================
+// TAKIM ÜYELİĞİ (1.1.0)
+// =====================================================================
+
+/// Takımdaki rol: kaptan her şeyi yapar, üye maçları takip eder.
+enum TeamRole { captain, member }
+
+/// Takımın kaptanı ya da davet koduyla katılmış bir üyesi.
+@immutable
+class TeamMember {
+  const TeamMember({
+    required this.userId,
+    required this.displayName,
+    required this.role,
+    required this.isMe,
+    this.avatarUrl,
+    this.playerId,
+    this.joinedAt,
+  });
+
+  factory TeamMember.fromRow(Map<String, dynamic> row) => TeamMember(
+        userId: row['user_id'] as String,
+        displayName: (row['display_name'] as String?)?.trim().isNotEmpty ?? false
+            ? (row['display_name'] as String).trim()
+            : 'Japon Kale oyuncusu',
+        role: row['role'] == 'captain' ? TeamRole.captain : TeamRole.member,
+        isMe: (row['is_me'] as bool?) ?? false,
+        avatarUrl: row['avatar_url'] as String?,
+        playerId: row['player_id'] as String?,
+        joinedAt: DateTime.tryParse(row['joined_at'] as String? ?? '')?.toLocal(),
+      );
+
+  final String userId;
+  final String displayName;
+  final TeamRole role;
+  final bool isMe;
+  final String? avatarUrl;
+
+  /// Kadroda bu üyeye bağlanan isim (yoksa sadece takip ediyor).
+  final String? playerId;
+  final DateTime? joinedAt;
+
+  bool get isCaptain => role == TeamRole.captain;
+}
+
+/// Davet koduyla katılmadan önce gösterilen kadro satırı.
+@immutable
+class InviteRosterSlot {
+  const InviteRosterSlot({
+    required this.playerId,
+    required this.displayName,
+    required this.claimed,
+  });
+
+  factory InviteRosterSlot.fromJson(Map<String, dynamic> json) => InviteRosterSlot(
+        playerId: json['id'] as String,
+        displayName: (json['display_name'] as String?) ?? '',
+        claimed: (json['claimed'] as bool?) ?? false,
+      );
+
+  final String playerId;
+  final String displayName;
+
+  /// Bu isim başka bir üyeye bağlanmış.
+  final bool claimed;
+}
+
+/// Davet kodunun gösterdiği takım: "Hangi isim sensin?" ekranı için.
+@immutable
+class TeamInvitePreview {
+  const TeamInvitePreview({
+    required this.teamId,
+    required this.teamName,
+    required this.pitchName,
+    required this.captainName,
+    required this.isCaptain,
+    required this.isMember,
+    required this.roster,
+  });
+
+  factory TeamInvitePreview.fromJson(Map<String, dynamic> json) => TeamInvitePreview(
+        teamId: json['team_id'] as String,
+        teamName: (json['team_name'] as String?) ?? '',
+        pitchName: (json['pitch_name'] as String?) ?? '',
+        captainName: (json['captain_name'] as String?) ?? '',
+        isCaptain: (json['is_captain'] as bool?) ?? false,
+        isMember: (json['is_member'] as bool?) ?? false,
+        roster: ((json['roster'] as List<dynamic>?) ?? const <dynamic>[])
+            .map((dynamic r) => InviteRosterSlot.fromJson(r as Map<String, dynamic>))
+            .toList(growable: false),
+      );
+
+  final String teamId;
+  final String teamName;
+  final String pitchName;
+  final String captainName;
+  final bool isCaptain;
+  final bool isMember;
+  final List<InviteRosterSlot> roster;
+}
+
+/// Takımın programlanmış (henüz oynanmamış) maçı.
+@immutable
+class UpcomingMatch {
+  const UpcomingMatch({
+    required this.id,
+    required this.opponentName,
+    required this.pitchName,
+    required this.matchDate,
+    this.teamSize,
+  });
+
+  final String id;
+  final String opponentName;
+  final String pitchName;
+  final DateTime matchDate;
+  final int? teamSize;
+}
+
+/// Davet kodunu kullanıcının yazdığı biçimden (küçük harf, boşluk, tire)
+/// sunucunun beklediği biçime getirir: "abcd-2345" -> "ABCD2345".
+String normalizeInviteCode(String input) =>
+    input.toUpperCase().replaceAll(RegExp('[^A-Z0-9]'), '');
+
+/// Kodu okunması kolay olsun diye ikiye böler: "ABCD2345" -> "ABCD-2345".
+String formatInviteCode(String code) {
+  final String c = normalizeInviteCode(code);
+  return c.length == 8 ? '${c.substring(0, 4)}-${c.substring(4)}' : c;
 }

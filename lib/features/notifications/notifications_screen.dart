@@ -7,6 +7,8 @@ import '../../models/models.dart';
 import '../../state/app_providers.dart';
 import '../shell/main_shell.dart';
 import '../teams/match_detail_screen.dart';
+import '../teams/team_profile_screen.dart';
+import 'notification_routing.dart';
 
 /// Bildirimler ekranı.
 ///
@@ -195,14 +197,21 @@ class _NotificationTile extends ConsumerWidget {
       await ref.read(notificationActionsProvider).markRead(notification.id);
     }
 
-    // Sonuç bildirimleri (onay iste / onaylandı / itiraz) maç detayını açar;
-    // onay ve itiraz butonları orada.
+    // Sonuç bildirimleri (onay iste / onaylandı / itiraz) ve takım
+    // üyelerine giden maç haberleri maç detayını açar.
     final String? matchId = notification.matchId;
-    if (notification.kind == NotificationKind.matchCompleted &&
-        matchId != null &&
-        matchId.isNotEmpty) {
+    if (await shouldOpenMatchDetail(ref, notification.kind, matchId)) {
       await navigator.push(
-        MaterialPageRoute<void>(builder: (_) => MatchDetailScreen(matchId: matchId)),
+        MaterialPageRoute<void>(builder: (_) => MatchDetailScreen(matchId: matchId!)),
+      );
+      return;
+    }
+
+    // "Takımına yeni üye": takım profilini (üyeler listesi) aç.
+    final String? teamId = notification.teamId;
+    if (notification.kind == NotificationKind.generic && teamId != null && teamId.isNotEmpty) {
+      await navigator.push(
+        MaterialPageRoute<void>(builder: (_) => TeamProfileScreen(teamId: teamId)),
       );
       return;
     }

@@ -4,10 +4,12 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/services/push_service.dart';
+import '../../models/models.dart';
 import '../../state/app_providers.dart';
 import '../goalkeepers/goalkeepers_screen.dart';
 import '../home/home_screen.dart';
 import '../matches/matches_screen.dart';
+import '../notifications/notification_routing.dart';
 import '../pitches/pitches_screen.dart';
 import '../profile/profile_screen.dart';
 import '../teams/match_detail_screen.dart';
@@ -101,21 +103,28 @@ class _MainShellState extends ConsumerState<MainShell> {
     super.dispose();
   }
 
-  void _openFromNotification(NotificationTap tap) {
+  Future<void> _openFromNotification(NotificationTap tap) async {
     if (!mounted) return;
     ref.invalidate(notificationsProvider);
     ref.invalidate(pendingMatchesProvider);
     ref.invalidate(matchHistoryProvider);
+    final NotificationKind kind = NotificationKind.fromDb(tap.type);
+
+    // Yeni üye bildirimi: kaptan Profil > Takımlarım'da görür.
+    if (tap.type == 'generic') {
+      ref.invalidate(memberTeamsProvider);
+      return;
+    }
     ref.read(selectedTabProvider.notifier).state = MainTab.matches.index;
 
-    // Sonuçlanmış maç bildirimi doğrudan maç detayını açar; diğerleri
-    // (teklif, onay, tarih) Maçlar sekmesindeki kartta aksiyon bekler.
+    // Sonuç bildirimleri ve takım üyelerine giden maç haberleri maç
+    // detayını açar; kaptanın aksiyon bekleyen maçları Maçlar sekmesinde.
     final String? matchId = tap.matchId;
-    if (matchId != null && matchId.isNotEmpty && tap.type == 'match_completed') {
-      Navigator.of(context).push(
-        MaterialPageRoute<void>(builder: (_) => MatchDetailScreen(matchId: matchId)),
-      );
-    }
+    final bool openDetail = await shouldOpenMatchDetail(ref, kind, matchId);
+    if (!openDetail || !mounted) return;
+    Navigator.of(context).push(
+      MaterialPageRoute<void>(builder: (_) => MatchDetailScreen(matchId: matchId!)),
+    );
   }
 
   /// Her sekme kendi Navigator'ına sahip olsun istenirse burada

@@ -216,7 +216,7 @@ class TeamRepository {
 
     return MatchDetail(
       id: row['id'] as String,
-      status: row['status'] == 'completed' ? MatchStatus.completed : MatchStatus.scheduled,
+      status: matchStatusFromDb(row['status'] as String?),
       pitchName: ((row['pitch'] as Map<String, dynamic>?)?['name'] as String?) ?? '—',
       challenger: side('challenger', 'challenger_score'),
       opponent: side('opponent', 'opponent_score'),
@@ -227,6 +227,135 @@ class TeamRepository {
       reportedTeamId: row['result_reported_team_id'] as String?,
       disputeReason: row['result_dispute_reason'] as String?,
     );
+  }
+
+  // -------------------------------------------------------------------
+  // TAKIM ÜYELİĞİ (davet kodu)
+  // -------------------------------------------------------------------
+
+  /// Takımın davet kodu (yalnızca kaptan; yoksa sunucu üretir).
+  Future<String> fetchInviteCode(String teamId) async {
+    final dynamic code = await _client.rpc<dynamic>(
+      'get_team_invite_code',
+      params: <String, dynamic>{'p_team_id': teamId},
+    );
+    return code as String;
+  }
+
+  /// Yeni davet kodu üretir; eskisi artık çalışmaz.
+  Future<String> resetInviteCode(String teamId) async {
+    final dynamic code = await _client.rpc<dynamic>(
+      'reset_team_invite_code',
+      params: <String, dynamic>{'p_team_id': teamId},
+    );
+    return code as String;
+  }
+
+  /// Kodun gösterdiği takım ve kadrosu (katılmadan önce).
+  Future<TeamInvitePreview> previewInvite(String code) async {
+    final dynamic json = await _client.rpc<dynamic>(
+      'preview_team_invite',
+      params: <String, dynamic>{'p_code': normalizeInviteCode(code)},
+    );
+    return TeamInvitePreview.fromJson(json as Map<String, dynamic>);
+  }
+
+  /// Takıma katılır. [playerId]: kadrodaki ismini seçtiyse; [addMe]: kadroya
+  /// profil adıyla eklensin; ikisi de yoksa sadece üye olur. Takım id'si döner.
+  Future<String> joinTeam(String code, {String? playerId, bool addMe = false}) async {
+    final dynamic teamId = await _client.rpc<dynamic>(
+      'join_team',
+      params: <String, dynamic>{
+        'p_code': normalizeInviteCode(code),
+        'p_player_id': playerId,
+        'p_add_me': addMe,
+      },
+    );
+    return teamId as String;
+  }
+
+  /// Üyenin kadrodaki ismini değiştirir (null: bağlantıyı kaldırır).
+  Future<void> setMyPlayer(String teamId, String? playerId) {
+    return _client.rpc<dynamic>('set_my_team_player', params: <String, dynamic>{
+      'p_team_id': teamId,
+      'p_player_id': playerId,
+    });
+  }
+
+  Future<void> leaveTeam(String teamId) {
+    return _client.rpc<dynamic>('leave_team', params: <String, dynamic>{'p_team_id': teamId});
+  }
+
+  /// Kaptan bir üyeyi takımdan çıkarır.
+  Future<void> removeMember(String teamId, String userId) {
+    return _client.rpc<dynamic>('remove_team_member', params: <String, dynamic>{
+      'p_team_id': teamId,
+      'p_user_id': userId,
+    });
+  }
+
+  /// Kaptan + üyeler (yalnızca takımın kaptanı ve üyeleri görebilir).
+  Future<List<TeamMember>> fetchMembers(String teamId) async {
+    final List<dynamic> rows = await _client.rpc<List<dynamic>>(
+      'get_team_members',
+      params: <String, dynamic>{'p_team_id': teamId},
+    );
+    return rows
+        .map((dynamic r) => TeamMember.fromRow(r as Map<String, dynamic>))
+        .toList(growable: false);
+  }
+
+  /// Üyesi olduğum (kaptanı olmadığım) takımlar.
+  Future<List<Team>> fetchMemberTeams() async {
+    final List<dynamic> ids = await _client.rpc<List<dynamic>>('get_my_member_team_ids');
+    if (ids.isEmpty) return const <Team>[];
+    final List<Map<String, dynamic>> rows = await _client
+        .from('teams_with_stats')
+        .select()
+        .inFilter('id', ids.map((dynamic e) => e.toString()).toList());
+    return rows.map(SupabaseRepository.teamFromRow).toList(growable: false);
+  }
+
+  /// Takımın programlanmış, henüz oynanmamış maçları (en yakın önce).
+  Future<List<UpcomingMatch>> fetchUpcomingMatches(String teamId) async {
+    final String since =
+        DateTime.now().subtract(const Duration(hours: 2)).toUtc().toIso8601String();
+    final List<Map<String, dynamic>> rows = await _client
+        .from('matches')
+        .select('''
+          id, match_date, team_size, challenger_team_id,
+          challenger:teams!matches_challenger_team_id_fkey(name),
+          opponent:teams!matches_opponent_team_id_fkey(name),
+          pitch:pitches(name)
+        ''')
+        .or('challenger_team_id.eq.$teamId,opponent_team_id.eq.$teamId')
+        .eq('status', 'scheduled')
+        .gte('match_date', since)
+        .order('match_date')
+        .limit(10);
+
+    final List<UpcomingMatch> result = <UpcomingMatch>[];
+    for (final Map<String, dynamic> row in rows) {
+      final DateTime? date = DateTime.tryParse(row['match_date'] as String? ?? '');
+      if (date == null) continue;
+      final bool weChallenged = row['challenger_team_id'] == teamId;
+      final Map<String, dynamic>? other =
+          (weChallenged ? row['opponent'] : row['challenger']) as Map<String, dynamic>?;
+      result.add(UpcomingMatch(
+        id: row['id'] as String,
+        opponentName: (other?['name'] as String?) ?? '—',
+        pitchName: ((row['pitch'] as Map<String, dynamic>?)?['name'] as String?) ?? '—',
+        matchDate: date.toLocal(),
+        teamSize: (row['team_size'] as num?)?.toInt(),
+      ));
+    }
+    return result;
+  }
+
+  /// Takım bildirimlerini (üyesi olunan takımların maç haberleri) aç/kapat.
+  Future<void> setTeamNotifications(bool enabled) {
+    return _client.rpc<dynamic>('set_team_notifications',
+        params: <String, dynamic>{'p_enabled': enabled});
   }
 }
 

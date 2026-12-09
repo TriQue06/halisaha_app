@@ -106,6 +106,26 @@ class MatchDetailScreen extends ConsumerWidget {
                         style: theme.textTheme.bodySmall
                             ?.copyWith(color: theme.colorScheme.onSurfaceVariant),
                       ),
+                      if (d.status == MatchStatus.cancelled ||
+                          d.status == MatchStatus.autoCancelled) ...<Widget>[
+                        const SizedBox(height: 8),
+                        Chip(
+                          avatar: Icon(Icons.event_busy_rounded,
+                              size: 16, color: theme.colorScheme.error),
+                          label: const Text('Maç iptal edildi'),
+                          visualDensity: VisualDensity.compact,
+                        ),
+                      ] else if (d.status == MatchStatus.scheduled &&
+                          d.matchDate != null &&
+                          d.matchDate!.isAfter(DateTime.now())) ...<Widget>[
+                        const SizedBox(height: 8),
+                        Chip(
+                          avatar: Icon(Icons.event_available_rounded,
+                              size: 16, color: theme.colorScheme.primary),
+                          label: const Text('Maç programlandı'),
+                          visualDensity: VisualDensity.compact,
+                        ),
+                      ],
                     ],
                   ),
                 ),
