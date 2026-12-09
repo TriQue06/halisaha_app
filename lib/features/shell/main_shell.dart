@@ -121,7 +121,8 @@ class _MainShellState extends ConsumerState<MainShell> {
     // detayını açar; kaptanın aksiyon bekleyen maçları Maçlar sekmesinde.
     final String? matchId = tap.matchId;
     final bool openDetail = await shouldOpenMatchDetail(ref, kind, matchId);
-    if (!openDetail || !mounted) return;
+    if (!openDetail) return;
+    if (!mounted) return;
     Navigator.of(context).push(
       MaterialPageRoute<void>(builder: (_) => MatchDetailScreen(matchId: matchId!)),
     );

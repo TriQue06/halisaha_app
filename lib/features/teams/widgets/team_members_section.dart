@@ -84,7 +84,8 @@ class _InviteSheetState extends ConsumerState<_InviteSheet> {
         ],
       ),
     );
-    if (ok != true || !mounted) return;
+    if (ok != true) return;
+    if (!mounted) return;
     final ScaffoldMessengerState messenger = ScaffoldMessenger.of(context);
     setState(() => _busy = true);
     try {
