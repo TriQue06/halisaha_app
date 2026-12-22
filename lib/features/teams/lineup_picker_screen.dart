@@ -6,7 +6,7 @@ import '../../core/widgets/common_widgets.dart';
 import '../../models/models.dart';
 import '../../state/app_providers.dart';
 import '../../state/team_providers.dart';
-import 'team_form_screen.dart';
+import 'widgets/team_members_section.dart';
 
 /// Maç kadrosu seçimi: maç kaç kişilikse o kadar boş yer açılır ve kaptan
 /// her yere kadrosundan bir oyuncu seçer.
@@ -75,16 +75,13 @@ class _LineupPickerScreenState extends ConsumerState<LineupPickerScreen> {
     }
   }
 
-  Future<void> _editRoster() async {
+  /// Kadro, davet koduyla katılan üyelerden oluşur: eksik varsa davet et.
+  Future<void> _invite() async {
     final Team? team = (ref.read(myTeamsProvider).valueOrNull ?? const <Team>[])
         .where((Team t) => t.id == widget.myTeamId)
         .firstOrNull;
     if (team == null) return;
-    await Navigator.of(context).push(
-      MaterialPageRoute<bool>(
-        builder: (_) => TeamFormScreen.editRoster(team: team),
-      ),
-    );
+    await showTeamInviteSheet(context, team);
   }
 
   @override
@@ -136,7 +133,7 @@ class _LineupPickerScreenState extends ConsumerState<LineupPickerScreen> {
                           padding: const EdgeInsets.only(bottom: 12),
                           child: Text(
                             'Kadronda ${roster.length} oyuncu var; bu maç için en az '
-                            '$size gerekli. Önce kadrona oyuncu ekle.',
+                            '$size gerekli. Önce takıma oyuncu davet et.',
                             style: TextStyle(color: theme.colorScheme.error),
                           ),
                         ),
@@ -170,9 +167,9 @@ class _LineupPickerScreenState extends ConsumerState<LineupPickerScreen> {
                           ),
                         ),
                       TextButton.icon(
-                        onPressed: _isBusy ? null : _editRoster,
+                        onPressed: _isBusy ? null : _invite,
                         icon: const Icon(Icons.group_add_outlined),
-                        label: const Text('Kadroya oyuncu ekle / düzenle'),
+                        label: const Text('Takıma oyuncu davet et'),
                       ),
                       const SizedBox(height: 12),
                       FilledButton(

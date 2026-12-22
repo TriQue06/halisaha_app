@@ -95,26 +95,12 @@ class TeamActions {
 
   TeamRepository get _repo => _ref.read(teamRepositoryProvider);
 
-  Future<Team> createTeam({
-    required String pitchId,
-    required String name,
-    required List<RosterEntry> players,
-  }) async {
-    final Team team = await _repo.createTeamWithRoster(
-      pitchId: pitchId,
-      name: name,
-      players: players,
-    );
+  Future<Team> createTeam({required String pitchId, required String name}) async {
+    final Team team = await _repo.createTeam(pitchId: pitchId, name: name);
     _ref.invalidate(myTeamsProvider);
     _ref.invalidate(teamsForPitchProvider(pitchId));
     _ref.invalidate(pitchesProvider); // takım sayısı değişti
     return team;
-  }
-
-  Future<void> saveRoster(String teamId, List<RosterEntry> players) async {
-    await _repo.saveRoster(teamId, players);
-    _ref.invalidate(teamRosterProvider(teamId));
-    _ref.invalidate(teamMembersProvider(teamId)); // çıkarılan isimden üye bağı kalkar
   }
 
   /// Takım adını değiştirir; adın göründüğü tüm listeleri tazeler.
@@ -169,8 +155,8 @@ class TeamActions {
   // --- Üyelik ---------------------------------------------------------
 
   /// Davet koduyla takıma katılır; takım id'si döner.
-  Future<String> joinTeam(String code, {String? playerId, bool addMe = false}) async {
-    final String teamId = await _repo.joinTeam(code, playerId: playerId, addMe: addMe);
+  Future<String> joinTeam(String code) async {
+    final String teamId = await _repo.joinTeam(code);
     _afterMembership(teamId);
     return teamId;
   }
@@ -185,11 +171,6 @@ class TeamActions {
     _afterMembership(teamId);
   }
 
-  Future<void> setMyPlayer(String teamId, String? playerId) async {
-    await _repo.setMyPlayer(teamId, playerId);
-    _afterMembership(teamId);
-  }
-
   Future<String> resetInviteCode(String teamId) async {
     final String code = await _repo.resetInviteCode(teamId);
     _ref.invalidate(teamInviteCodeProvider(teamId));
@@ -197,6 +178,10 @@ class TeamActions {
   }
 
   void _afterMembership(String teamId) {
+    // Kadro sayısı değişti: takım listeleri ve rozetler de yenilensin.
+    _ref.invalidate(teamByIdProvider(teamId));
+    _ref.invalidate(myTeamsProvider);
+    _ref.invalidate(teamsForPitchProvider);
     _ref.invalidate(memberTeamsProvider);
     _ref.invalidate(teamMembersProvider(teamId));
     _ref.invalidate(teamRosterProvider(teamId));

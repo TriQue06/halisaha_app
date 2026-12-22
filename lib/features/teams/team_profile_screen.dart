@@ -8,19 +8,30 @@ import '../../models/models.dart';
 import '../../state/app_providers.dart';
 import '../../state/team_providers.dart';
 import 'match_detail_screen.dart';
-import 'team_form_screen.dart';
 import 'widgets/match_history_tile.dart';
 import 'widgets/team_members_section.dart';
 
-/// Herhangi bir takımın profili: G/B/M, kadro (oyuncu başına maç/gol/asist)
-/// ve skorlu maç geçmişi. Kendi takımında kadro düzenleme butonu çıkar.
-class TeamProfileScreen extends ConsumerWidget {
-  const TeamProfileScreen({super.key, required this.teamId});
+/// Herhangi bir takımın profili: G/B/M, kadro (üye başına maç/gol/asist)
+/// ve skorlu maç geçmişi. Kadro, davet koduyla katılan üyelerden oluşur.
+class TeamProfileScreen extends ConsumerStatefulWidget {
+  const TeamProfileScreen({super.key, required this.teamId, this.openInvite = false});
 
   final String teamId;
 
+  /// Takım yeni kurulduysa davet penceresi kendiliğinden açılır.
+  final bool openInvite;
+
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<TeamProfileScreen> createState() => _TeamProfileScreenState();
+}
+
+class _TeamProfileScreenState extends ConsumerState<TeamProfileScreen> {
+  bool _inviteShown = false;
+
+  String get teamId => widget.teamId;
+
+  @override
+  Widget build(BuildContext context) {
     final AsyncValue<Team?> teamAsync = ref.watch(teamByIdProvider(teamId));
     final AsyncValue<List<TeamPlayer>> rosterAsync = ref.watch(teamRosterProvider(teamId));
     final AsyncValue<List<MatchHistoryEntry>> historyAsync =
@@ -48,13 +59,12 @@ class TeamProfileScreen extends ConsumerWidget {
     // Davet koduyla katılmış üye: maçları ve üyeleri görür, karar veremez.
     final bool isMember = !isMine && ref.watch(isTeamMemberProvider(teamId));
     final bool isInsider = isMine || isMember;
-    final List<TeamMember> members = isInsider
-        ? (ref.watch(teamMembersProvider(teamId)).valueOrNull ?? const <TeamMember>[])
-        : const <TeamMember>[];
-    final Set<String> linkedPlayerIds = <String>{
-      for (final TeamMember m in members)
-        if (m.playerId != null) m.playerId!,
-    };
+    if (widget.openInvite && isMine && !_inviteShown) {
+      _inviteShown = true;
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) showTeamInviteSheet(context, team);
+      });
+    }
     final List<UpcomingMatch> upcoming = isInsider
         ? (ref.watch(teamUpcomingMatchesProvider(teamId)).valueOrNull ?? const <UpcomingMatch>[])
         : const <UpcomingMatch>[];
@@ -100,21 +110,20 @@ class TeamProfileScreen extends ConsumerWidget {
               padding: const EdgeInsets.fromLTRB(16, 16, 16, 0),
               child: _TeamHeader(team: team, isMine: isMine, isMember: isMember),
             ),
+            if (isInsider && !team.isReady)
+              Padding(
+                padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
+                child: RosterProgressCard(team: team, isCaptain: isMine),
+              ),
             SectionHeader(
               title: 'Kadro',
-              subtitle: '${roster.length} oyuncu',
+              subtitle: '${team.rosterSize} üye',
               icon: Icons.groups_rounded,
               action: isMine
-                  ? TextButton(
-                      onPressed: rosterAsync.hasValue
-                          ? () => Navigator.of(context).push(
-                                MaterialPageRoute<bool>(
-                                  builder: (_) =>
-                                      TeamFormScreen.editRoster(team: team),
-                                ),
-                              )
-                          : null,
-                      child: const Text('Düzenle'),
+                  ? TextButton.icon(
+                      onPressed: () => showTeamInviteSheet(context, team),
+                      icon: const Icon(Icons.person_add_alt_1_rounded, size: 18),
+                      label: const Text('Davet et'),
                     )
                   : null,
             ),
@@ -124,18 +133,15 @@ class TeamProfileScreen extends ConsumerWidget {
                 child: Center(child: CircularProgressIndicator()),
               )
             else if (roster.isEmpty)
-              EmptyState(
+              const EmptyState(
                 icon: Icons.person_off_outlined,
-                title: 'Kadro girilmemiş',
-                message: isMine
-                    ? 'Maç teklifi göndermek ve kabul etmek için en az $kMinRosterSize oyuncu ekle.'
-                    : null,
+                title: 'Kadroda kimse yok',
                 compact: true,
               )
             else
               Padding(
                 padding: const EdgeInsets.symmetric(horizontal: 16),
-                child: _RosterTable(players: roster, linkedPlayerIds: linkedPlayerIds),
+                child: _RosterTable(players: roster),
               ),
             if (isInsider && upcoming.isNotEmpty) ...<Widget>[
               SectionHeader(
@@ -150,7 +156,7 @@ class TeamProfileScreen extends ConsumerWidget {
                 ),
             ],
             if (isInsider)
-              TeamMembersSection(team: team, isCaptain: isMine, roster: roster),
+              TeamMembersSection(team: team, isCaptain: isMine),
             SectionHeader(
               title: 'Maç Geçmişi',
               subtitle: '${history.length} tamamlanmış maç',
@@ -362,12 +368,9 @@ class _TeamHeader extends StatelessWidget {
 
 /// Oyuncu | Maç | Gol | Asist tablosu (gol sayısına göre sıralı).
 class _RosterTable extends StatelessWidget {
-  const _RosterTable({required this.players, this.linkedPlayerIds = const <String>{}});
+  const _RosterTable({required this.players});
 
   final List<TeamPlayer> players;
-
-  /// Bir üyenin hesabına bağlı isimler (yanında küçük bir işaret çıkar).
-  final Set<String> linkedPlayerIds;
 
   @override
   Widget build(BuildContext context) {
@@ -405,24 +408,7 @@ class _RosterTable extends StatelessWidget {
                 padding: const EdgeInsets.symmetric(vertical: 5),
                 child: Row(
                   children: <Widget>[
-                    Expanded(
-                      child: Row(
-                        children: <Widget>[
-                          Flexible(child: Text(p.fullName, overflow: TextOverflow.ellipsis)),
-                          if (linkedPlayerIds.contains(p.id)) ...<Widget>[
-                            const SizedBox(width: 4),
-                            Tooltip(
-                              message: 'Uygulamada üye',
-                              child: Icon(
-                                Icons.verified_rounded,
-                                size: 15,
-                                color: theme.colorScheme.primary,
-                              ),
-                            ),
-                          ],
-                        ],
-                      ),
-                    ),
+                    Expanded(child: Text(p.fullName, overflow: TextOverflow.ellipsis)),
                     cell('${p.appearances}'),
                     cell('${p.goals}', style: const TextStyle(fontWeight: FontWeight.w800)),
                     cell('${p.assists}'),

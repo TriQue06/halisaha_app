@@ -19,6 +19,30 @@ String turkishMatchError(Object error) {
     if (text.contains('yalnizca rakip takimin kaptani onaylayabilir')) {
       return 'Sonucu yalnızca skoru girmeyen takımın kaptanı onaylayabilir.';
     }
+    // --- 1.2.0: maç teklifi için 7 kişilik kadro ---
+    if (text.contains('mac teklifi icin takiminda en az 7 uye')) {
+      return 'Maç teklifi göndermek için takımında kaptan dahil en az 7 üye olmalı. '
+          'Takım sayfasından arkadaşlarını davet et.';
+    }
+    if (text.contains('kabul etmek icin takiminda en az 7 uye')) {
+      return 'Teklifi kabul etmek için takımında kaptan dahil en az 7 üye olmalı. '
+          'Takım sayfasından arkadaşlarını davet et.';
+    }
+    if (text.contains('henuz 7 uyeye ulasmadi')) {
+      return 'Rakip takımın kadrosu henüz 7 üyeye ulaşmadı; şimdilik teklif gönderilemez.';
+    }
+    if (text.contains('7 uyenin altina dustu')) {
+      return 'Rakip takımın kadrosu 7 üyenin altına düştü; bu teklif şu an kabul edilemez.';
+    }
+    if (text.contains('takim kadrosu dolu')) {
+      return 'Takımın kadrosu dolu (en fazla 30 kişi).';
+    }
+    if (text.contains('katilmak icin profilinde adin olmali')) {
+      return 'Takıma katılmak için profilinde adın olmalı. Profilinden adını ekleyip tekrar dene.';
+    }
+    if (text.contains('japon kale güncellendi')) {
+      return error.message;
+    }
     // --- Takım üyeliği (davet kodu) ---
     if (text.contains('davet kodu gecersiz')) {
       return 'Davet kodu geçersiz. Kodu kaptanından tekrar iste; yenilenmiş olabilir.';
@@ -31,18 +55,6 @@ String turkishMatchError(Object error) {
     }
     if (text.contains('uye sinirina')) {
       return 'Takım üye sınırına ulaştı.';
-    }
-    if (text.contains('baska bir uyeye bagli')) {
-      return 'Bu isim başka bir üyeye bağlı. Başka bir seçenek seç ya da kaptanına haber ver.';
-    }
-    if (text.contains('kadrosunda yok')) {
-      return 'Seçtiğin isim artık kadroda değil. Listeyi yenileyip tekrar dene.';
-    }
-    if (text.contains('profilinde adin olmali')) {
-      return 'Kadroya eklenmek için profilinde adın olmalı.';
-    }
-    if (text.contains('kendini ekleyemezsin')) {
-      return 'Kadro dolu (en fazla 30 oyuncu). Kadrodaki ismini seç ya da sadece takip et.';
     }
     if (text.contains('uyelerini yalnizca takim')) {
       return 'Üye listesini yalnızca takımın kaptanı ve üyeleri görebilir.';
@@ -83,14 +95,6 @@ String turkishMatchError(Object error) {
     }
     if (text.contains('7 gun icinde girilebilir')) {
       return 'Gol ve asistler maç bittikten sonraki 7 gün içinde girilebilir.';
-    }
-    if (text.contains('mac teklifi icin takim kadrosunda')) {
-      return 'Maç teklifi göndermek için kadronda en az 7 oyuncu olmalı. '
-          'Profilim → takımına dokun → Kadro → Düzenle.';
-    }
-    if (text.contains('kabul etmek icin takim kadrosunda')) {
-      return 'Teklifi kabul etmek için kadronda en az 7 oyuncu olmalı. '
-          'Profilim → takımına dokun → Kadro → Düzenle.';
     }
     if (text.contains('teklifi gonderilemiyor')) {
       return 'Bu takıma maç teklifi gönderilemiyor.';

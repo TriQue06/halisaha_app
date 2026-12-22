@@ -116,8 +116,9 @@ class _InviteSheetState extends ConsumerState<_InviteSheet> {
             ),
             const SizedBox(height: 6),
             Text(
-              'Kodla katılan oyuncular maç programı, hatırlatma, iptal ve sonuç '
-              'bildirimlerini alır. Teklif, onay ve skor gibi kararlar yine sende.',
+              'Kodla katılan oyuncular kadroya girer; maç programı, hatırlatma, '
+              'iptal ve sonuç bildirimlerini alır. Maç teklifi için kaptan dahil '
+              '$kMinRosterSize kişi gerekir. Teklif, onay ve skor kararları yine sende.',
               style: theme.textTheme.bodyMedium
                   ?.copyWith(color: theme.colorScheme.onSurfaceVariant),
             ),
@@ -184,19 +185,16 @@ class _InviteSheetState extends ConsumerState<_InviteSheet> {
 
 /// Takım profilindeki "Üyeler" bölümü. Yalnızca kaptan ve üyeler görür.
 ///
-/// Kaptan üyeyi çıkarabilir; üye kadrodaki ismini değiştirebilir ya da
-/// takımdan ayrılabilir.
+/// Kaptan üyeyi çıkarabilir; üye takımdan ayrılabilir.
 class TeamMembersSection extends ConsumerWidget {
   const TeamMembersSection({
     super.key,
     required this.team,
     required this.isCaptain,
-    required this.roster,
   });
 
   final Team team;
   final bool isCaptain;
-  final List<TeamPlayer> roster;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -238,7 +236,7 @@ class TeamMembersSection extends ConsumerWidget {
               child: Column(
                 children: <Widget>[
                   for (final TeamMember m in members)
-                    _MemberTile(team: team, member: m, isCaptain: isCaptain, roster: roster),
+                    _MemberTile(team: team, member: m, isCaptain: isCaptain),
                   if (isCaptain && memberCount == 0)
                     Padding(
                       padding: const EdgeInsets.fromLTRB(16, 4, 16, 14),
@@ -262,41 +260,25 @@ class _MemberTile extends ConsumerWidget {
     required this.team,
     required this.member,
     required this.isCaptain,
-    required this.roster,
   });
 
   final Team team;
   final TeamMember member;
   final bool isCaptain;
-  final List<TeamPlayer> roster;
-
-  String? get _playerName {
-    final String? id = member.playerId;
-    if (id == null) return null;
-    for (final TeamPlayer p in roster) {
-      if (p.id == id) return p.displayName;
-    }
-    return null;
-  }
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final ThemeData theme = Theme.of(context);
-    final String? playerName = _playerName;
-    final String subtitle = member.isCaptain
-        ? 'Kaptan'
-        : (playerName != null ? 'Kadroda: $playerName' : 'Takip ediyor');
+    final String subtitle = member.isCaptain ? 'Kaptan' : 'Üye';
 
     Widget? trailing;
     if (member.isMe && !member.isCaptain) {
       trailing = PopupMenuButton<String>(
         tooltip: 'Seçenekler',
         onSelected: (String v) {
-          if (v == 'player') _pickMyPlayer(context, ref);
           if (v == 'leave') _leave(context, ref);
         },
         itemBuilder: (_) => const <PopupMenuEntry<String>>[
-          PopupMenuItem<String>(value: 'player', child: Text('Kadrodaki ismimi değiştir')),
           PopupMenuItem<String>(value: 'leave', child: Text('Takımdan ayrıl')),
         ],
       );
@@ -333,8 +315,8 @@ class _MemberTile extends ConsumerWidget {
       builder: (BuildContext ctx) => AlertDialog(
         title: Text('${member.displayName} çıkarılsın mı?'),
         content: const Text(
-          'Takımın maç bildirimleri artık ona gitmez. Kadrodaki ismi ve '
-          'istatistikleri yerinde kalır.',
+          'Kadrodan çıkarılır ve takımın maç bildirimleri artık ona gitmez. '
+          'Geçmiş gol ve asistleri silinmez.',
         ),
         actions: <Widget>[
           TextButton(onPressed: () => Navigator.of(ctx).pop(false), child: const Text('Vazgeç')),
@@ -360,8 +342,9 @@ class _MemberTile extends ConsumerWidget {
       builder: (BuildContext ctx) => AlertDialog(
         title: Text('${team.name} takımından ayrılıyor musun?'),
         content: const Text(
-          'Bu takımın maç bildirimleri artık sana gelmez. Tekrar katılmak için '
-          'kaptandan kodu istemen gerekir.',
+          'Kadrodan çıkarsın ve bu takımın maç bildirimleri artık sana gelmez. '
+          'Kadro 7 kişinin altına düşerse takım yeni maç teklifi gönderip '
+          'alamaz. Tekrar katılmak için kaptandan kodu istemen gerekir.',
         ),
         actions: <Widget>[
           TextButton(onPressed: () => Navigator.of(ctx).pop(false), child: const Text('Vazgeç')),
@@ -378,67 +361,67 @@ class _MemberTile extends ConsumerWidget {
       messenger.showSnackBar(SnackBar(content: Text(turkishMatchError(e))));
     }
   }
+}
 
-  Future<void> _pickMyPlayer(BuildContext context, WidgetRef ref) async {
-    final ScaffoldMessengerState messenger = ScaffoldMessenger.of(context);
-    final TeamActions actions = ref.read(teamActionsProvider);
-    final List<TeamMember> members =
-        ref.read(teamMembersProvider(team.id)).valueOrNull ?? const <TeamMember>[];
-    final Set<String> taken = <String>{
-      for (final TeamMember m in members)
-        if (!m.isMe && m.playerId != null) m.playerId!,
-    };
+/// Kadro 7 kişiye ulaşmadıysa gösterilen ilerleme kartı. Kaptan için
+/// "Davet et" düğmesi de içerir.
+class RosterProgressCard extends StatelessWidget {
+  const RosterProgressCard({super.key, required this.team, required this.isCaptain});
 
-    // Seçim: oyuncu id'si; '' = bağlantıyı kaldır; null = vazgeçti.
-    final String? picked = await showModalBottomSheet<String>(
-      context: context,
-      showDragHandle: true,
-      isScrollControlled: true,
-      builder: (BuildContext ctx) => SafeArea(
-        child: ConstrainedBox(
-          constraints: BoxConstraints(maxHeight: MediaQuery.of(ctx).size.height * 0.7),
-          child: ListView(
-            shrinkWrap: true,
-            children: <Widget>[
-              const ListTile(
-                title: Text(
-                  'Kadrodaki hangi isim sensin?',
-                  style: TextStyle(fontWeight: FontWeight.w800),
-                ),
-              ),
-              for (final TeamPlayer p in roster)
-                ListTile(
-                  enabled: !taken.contains(p.id),
-                  leading: Icon(
-                    p.id == member.playerId
-                        ? Icons.radio_button_checked_rounded
-                        : Icons.radio_button_off_rounded,
+  final Team team;
+  final bool isCaptain;
+
+  @override
+  Widget build(BuildContext context) {
+    final ThemeData theme = Theme.of(context);
+    final int size = team.rosterSize.clamp(0, kMinRosterSize);
+    final int missing = team.missingMembers;
+    return Card(
+      color: theme.colorScheme.primary.withValues(alpha: 0.06),
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(14, 12, 14, 12),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: <Widget>[
+            Row(
+              children: <Widget>[
+                Icon(Icons.groups_rounded, color: theme.colorScheme.primary),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: Text(
+                    'Kadro $size/$kMinRosterSize',
+                    style: theme.textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w800),
                   ),
-                  title: Text(p.displayName),
-                  subtitle: taken.contains(p.id) ? const Text('Başka bir üyeye bağlı') : null,
-                  onTap: () => Navigator.of(ctx).pop(p.id),
                 ),
-              const Divider(height: 1),
-              ListTile(
-                leading: Icon(
-                  member.playerId == null
-                      ? Icons.radio_button_checked_rounded
-                      : Icons.radio_button_off_rounded,
-                ),
-                title: const Text('Kadroda değilim, sadece takip ediyorum'),
-                onTap: () => Navigator.of(ctx).pop(''),
+                if (isCaptain)
+                  FilledButton.tonalIcon(
+                    onPressed: () => showTeamInviteSheet(context, team),
+                    icon: const Icon(Icons.person_add_alt_1_rounded, size: 18),
+                    label: const Text('Davet et'),
+                  ),
+              ],
+            ),
+            const SizedBox(height: 10),
+            ClipRRect(
+              borderRadius: BorderRadius.circular(6),
+              child: LinearProgressIndicator(
+                value: size / kMinRosterSize,
+                minHeight: 8,
               ),
-            ],
-          ),
+            ),
+            const SizedBox(height: 8),
+            Text(
+              isCaptain
+                  ? 'Maç teklifi gönderip alabilmek için $missing kişi daha davet et. '
+                      'Arkadaşların kodla katılınca kadroya girer.'
+                  : 'Maç teklifi için $missing kişi daha katılmalı. Kaptandan davet '
+                      'kodunu isteyip arkadaşlarınla paylaşabilirsin.',
+              style: theme.textTheme.bodySmall
+                  ?.copyWith(color: theme.colorScheme.onSurfaceVariant),
+            ),
+          ],
         ),
       ),
     );
-    if (picked == null || picked == (member.playerId ?? '')) return;
-    try {
-      await actions.setMyPlayer(team.id, picked.isEmpty ? null : picked);
-      messenger.showSnackBar(const SnackBar(content: Text('Kadrodaki ismin güncellendi.')));
-    } catch (e) {
-      messenger.showSnackBar(SnackBar(content: Text(turkishMatchError(e))));
-    }
   }
 }

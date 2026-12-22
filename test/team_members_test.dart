@@ -52,7 +52,7 @@ void main() {
       expect(c.displayName, 'Japon Kale oyuncusu');
     });
 
-    test('davet önizlemesi kadroyu ve bağlı isimleri okur', () {
+    test('davet önizlemesi kadroyu ve kadro sayısını okur', () {
       final TeamInvitePreview p = TeamInvitePreview.fromJson(<String, dynamic>{
         'team_id': 't1',
         'team_name': 'Akıncılarspor',
@@ -60,15 +60,16 @@ void main() {
         'captain_name': 'Ali K.',
         'is_captain': false,
         'is_member': false,
+        'roster_size': 2,
         'roster': <dynamic>[
-          <String, dynamic>{'id': 'p1', 'display_name': 'Can D.', 'claimed': true},
-          <String, dynamic>{'id': 'p2', 'display_name': 'Ece A.', 'claimed': false},
+          <String, dynamic>{'id': 'p1', 'display_name': 'Ali K.', 'claimed': true},
+          <String, dynamic>{'id': 'p2', 'display_name': 'Ece A.', 'claimed': true},
         ],
       });
       expect(p.teamName, 'Akıncılarspor');
       expect(p.roster, hasLength(2));
-      expect(p.roster.first.claimed, isTrue);
-      expect(p.roster.last.claimed, isFalse);
+      expect(p.rosterSize, 2);
+      expect(p.roster.first.displayName, 'Ali K.');
     });
 
     test('maç durumu veritabanı değerinden okunur', () {
@@ -101,7 +102,15 @@ void main() {
       expect(msg('Davet kodu gecersiz'), contains('Davet kodu geçersiz'));
       expect(msg('Zaten bu takimin uyesisin'), 'Zaten bu takımın üyesisin.');
       expect(msg('Bu takimin zaten kaptanisin'), 'Bu takımın zaten kaptanısın.');
-      expect(msg('Bu isim baska bir uyeye bagli'), contains('başka bir üyeye bağlı'));
+    });
+
+    test('7 kişilik kadro kuralı Türkçe anlatılır', () {
+      expect(msg('Mac teklifi icin takiminda en az 7 uye olmali'), contains('en az 7 üye'));
+      expect(msg('Teklifi kabul etmek icin takiminda en az 7 uye olmali'), contains('kabul etmek'));
+      expect(msg('Rakip takimin kadrosu henuz 7 uyeye ulasmadi'), contains('henüz 7 üyeye'));
+      expect(msg('Rakip takimin kadrosu 7 uyenin altina dustu'), contains('altına düştü'));
+      expect(msg('Takim kadrosu dolu (en fazla 30 kisi)'), contains('30 kişi'));
+      expect(msg('Takima katilmak icin profilinde adin olmali'), contains('profilinde adın'));
     });
   });
 }

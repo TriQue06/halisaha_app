@@ -9,29 +9,30 @@ import 'team_profile_screen.dart';
 
 /// Davet koduyla takıma katılma.
 ///
-/// 1. Kaptanın paylaştığı kodu gir.
-/// 2. Takımı ve kadroyu gör, "Kadrodaki hangi isim sensin?" sorusunu yanıtla:
-///    kadrodaki ismini seç (o ismin gol/asistleri senin olur), kadroya kendini
-///    ekle ya da sadece takip et.
+/// 1. Kaptanın paylaştığı kodu gir (ya da davet bağlantısına dokun).
+/// 2. Takımı ve kadroyu gör, "Takıma katıl" de: profil adınla kadroya
+///    girersin, takımın maç bildirimleri sana da gelir.
 class JoinTeamScreen extends ConsumerStatefulWidget {
   const JoinTeamScreen({super.key, this.initialCode});
 
   /// Bağlantıdan gelindiyse kod hazır gelir.
   final String? initialCode;
 
+<<<<<<< Updated upstream
+=======
+  /// Davet bağlantısıyla açıldı: kod alanı gösterilmez, doğrudan takım ve
+  /// katılma düğmesi gelir. Kod geçersizse alan açılır.
+  final bool fromLink;
+
+>>>>>>> Stashed changes
   @override
   ConsumerState<JoinTeamScreen> createState() => _JoinTeamScreenState();
 }
-
-/// Kullanıcının kadrodaki karşılığı.
-enum _Choice { player, addMe, follow }
 
 class _JoinTeamScreenState extends ConsumerState<JoinTeamScreen> {
   late final TextEditingController _code =
       TextEditingController(text: widget.initialCode ?? '');
   TeamInvitePreview? _preview;
-  _Choice? _choice;
-  String? _playerId;
   bool _busy = false;
   String? _error;
 
@@ -64,11 +65,7 @@ class _JoinTeamScreenState extends ConsumerState<JoinTeamScreen> {
       final TeamInvitePreview preview =
           await ref.read(teamRepositoryProvider).previewInvite(code);
       if (!mounted) return;
-      setState(() {
-        _preview = preview;
-        _choice = null;
-        _playerId = null;
-      });
+      setState(() => _preview = preview);
     } catch (e) {
       if (!mounted) return;
       setState(() => _error = turkishMatchError(e));
@@ -79,8 +76,7 @@ class _JoinTeamScreenState extends ConsumerState<JoinTeamScreen> {
 
   Future<void> _join() async {
     final TeamInvitePreview? preview = _preview;
-    if (preview == null || _choice == null) return;
-    if (_choice == _Choice.player && _playerId == null) return;
+    if (preview == null) return;
 
     final NavigatorState navigator = Navigator.of(context);
     final ScaffoldMessengerState messenger = ScaffoldMessenger.of(context);
@@ -89,13 +85,9 @@ class _JoinTeamScreenState extends ConsumerState<JoinTeamScreen> {
       _error = null;
     });
     try {
-      final String teamId = await ref.read(teamActionsProvider).joinTeam(
-            _code.text,
-            playerId: _choice == _Choice.player ? _playerId : null,
-            addMe: _choice == _Choice.addMe,
-          );
+      final String teamId = await ref.read(teamActionsProvider).joinTeam(_code.text);
       messenger.showSnackBar(
-        SnackBar(content: Text('${preview.teamName} takımına katıldın. Maç haberleri artık sana da gelecek.')),
+        SnackBar(content: Text('${preview.teamName} kadrosuna katıldın. Maç haberleri artık sana da gelecek.')),
       );
       navigator.pushReplacement(
         MaterialPageRoute<void>(builder: (_) => TeamProfileScreen(teamId: teamId)),
@@ -183,12 +175,16 @@ class _JoinTeamScreenState extends ConsumerState<JoinTeamScreen> {
               _AlreadyIn(preview: preview)
             else ...<Widget>[
               Text(
-                'Kadrodaki hangi isim sensin?',
+                'Kadro · ${preview.rosterSize} kişi',
                 style: theme.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w800),
               ),
               const SizedBox(height: 2),
               Text(
-                'İsmini seçersen o ismin geçmiş maç, gol ve asistleri hesabına bağlanır.',
+                preview.rosterSize >= kMinRosterSize
+                    ? 'Katılınca profilindeki adınla kadroya girersin.'
+                    : 'Katılınca profilindeki adınla kadroya girersin. Takım maç teklifi '
+                        'için $kMinRosterSize kişiye ulaşmalı; sen katılınca '
+                        '${preview.rosterSize + 1}/$kMinRosterSize olacak.',
                 style: theme.textTheme.bodySmall
                     ?.copyWith(color: theme.colorScheme.onSurfaceVariant),
               ),
@@ -197,43 +193,17 @@ class _JoinTeamScreenState extends ConsumerState<JoinTeamScreen> {
                 child: Column(
                   children: <Widget>[
                     for (final InviteRosterSlot slot in preview.roster)
-                      _ChoiceTile(
-                        selected: _choice == _Choice.player && _playerId == slot.playerId,
-                        enabled: !slot.claimed && !_busy,
-                        title: slot.displayName,
-                        subtitle: slot.claimed ? 'Başka bir üyeye bağlı' : null,
-                        onTap: () => setState(() {
-                          _choice = _Choice.player;
-                          _playerId = slot.playerId;
-                        }),
+                      ListTile(
+                        dense: true,
+                        leading: const Icon(Icons.person_rounded),
+                        title: Text(slot.displayName),
                       ),
-                    const Divider(height: 1),
-                    _ChoiceTile(
-                      selected: _choice == _Choice.addMe,
-                      enabled: !_busy,
-                      title: 'Kadroda yokum, beni ekle',
-                      subtitle: 'Profilindeki adınla kadroya eklenirsin.',
-                      onTap: () => setState(() {
-                        _choice = _Choice.addMe;
-                        _playerId = null;
-                      }),
-                    ),
-                    _ChoiceTile(
-                      selected: _choice == _Choice.follow,
-                      enabled: !_busy,
-                      title: 'Sadece takip et',
-                      subtitle: 'Kadroya girmeden maç haberlerini alırsın.',
-                      onTap: () => setState(() {
-                        _choice = _Choice.follow;
-                        _playerId = null;
-                      }),
-                    ),
                   ],
                 ),
               ),
               const SizedBox(height: 16),
               FilledButton.icon(
-                onPressed: _busy || _choice == null ? null : _join,
+                onPressed: _busy ? null : _join,
                 icon: _busy
                     ? const SizedBox(
                         width: 18,
@@ -318,40 +288,6 @@ class _AlreadyIn extends StatelessWidget {
           child: const Text('Takıma git'),
         ),
       ],
-    );
-  }
-}
-
-/// Tek seçimli liste satırı (Radio API'sinin sürüm farklarından bağımsız).
-class _ChoiceTile extends StatelessWidget {
-  const _ChoiceTile({
-    required this.selected,
-    required this.enabled,
-    required this.title,
-    required this.onTap,
-    this.subtitle,
-  });
-
-  final bool selected;
-  final bool enabled;
-  final String title;
-  final String? subtitle;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    final ColorScheme scheme = Theme.of(context).colorScheme;
-    return ListTile(
-      dense: true,
-      enabled: enabled,
-      selected: selected,
-      onTap: enabled ? onTap : null,
-      leading: Icon(
-        selected ? Icons.radio_button_checked_rounded : Icons.radio_button_off_rounded,
-        color: selected ? scheme.primary : null,
-      ),
-      title: Text(title),
-      subtitle: subtitle == null ? null : Text(subtitle!),
     );
   }
 }

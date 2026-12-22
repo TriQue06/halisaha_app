@@ -12,7 +12,7 @@ import '../auth/complete_profile_screen.dart';
 import '../settings/settings_screen.dart';
 import '../shell/main_shell.dart';
 import '../teams/join_team_screen.dart';
-import '../teams/team_form_screen.dart';
+import '../teams/widgets/team_members_section.dart';
 import '../teams/team_profile_screen.dart';
 import 'goalkeeper_profile_editor.dart';
 import 'widgets/avatar_editor.dart';
@@ -419,8 +419,6 @@ class _TeamSummaryCard extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final ThemeData theme = Theme.of(context);
-    final List<TeamPlayer>? roster =
-        isMember ? null : ref.watch(teamRosterProvider(team.id)).valueOrNull;
 
     return Card(
       clipBehavior: Clip.antiAlias,
@@ -472,8 +470,8 @@ class _TeamSummaryCard extends ConsumerWidget {
             ),
           ],
         ),
-            // Eski takımlarda kadro yok; teklif gönderip kabul etmek için şart.
-            if (roster != null && roster.length < kMinRosterSize) ...<Widget>[
+            // Kadro 7 kişiye ulaşmadan maç teklifi gönderilip alınamaz.
+            if (!team.isReady) ...<Widget>[
               const SizedBox(height: 12),
               Container(
                 padding: const EdgeInsets.fromLTRB(12, 4, 4, 4),
@@ -487,20 +485,16 @@ class _TeamSummaryCard extends ConsumerWidget {
                     const SizedBox(width: 8),
                     Expanded(
                       child: Text(
-                        'Kadronda ${roster.length} oyuncu var. Maç teklifi için '
-                        'en az $kMinRosterSize gerekli.',
+                        'Kadro ${team.rosterSize}/$kMinRosterSize · Maç teklifi için '
+                        '${team.missingMembers} kişi daha katılmalı.',
                         style: theme.textTheme.bodySmall?.copyWith(fontWeight: FontWeight.w600),
                       ),
                     ),
-                    TextButton(
-                      onPressed: () => Navigator.of(context).push(
-                        MaterialPageRoute<bool>(
-                          builder: (_) =>
-                              TeamFormScreen.editRoster(team: team),
-                        ),
+                    if (!isMember)
+                      TextButton(
+                        onPressed: () => showTeamInviteSheet(context, team),
+                        child: const Text('Davet et'),
                       ),
-                      child: const Text('Kadro ekle'),
-                    ),
                   ],
                 ),
               ),

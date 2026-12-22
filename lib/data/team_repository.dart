@@ -17,30 +17,14 @@ class TeamRepository {
   // TAKIM + KADRO
   // -------------------------------------------------------------------
 
-  /// Takımı kadrosuyla birlikte tek işlemde kurar.
-  Future<Team> createTeamWithRoster({
-    required String pitchId,
-    required String name,
-    required List<RosterEntry> players,
-  }) async {
+  /// Takımı kurar; kaptan kadroya kendiliğinden girer. Diğer oyuncular
+  /// davet koduyla katılır (maç teklifi için kaptan dahil 7 üye gerekir).
+  Future<Team> createTeam({required String pitchId, required String name}) async {
     final dynamic row = await _client.rpc<dynamic>(
-      'create_team_with_roster',
-      params: <String, dynamic>{
-        'p_pitch_id': pitchId,
-        'p_name': name.trim(),
-        'p_players': players.map((RosterEntry p) => p.toJson()).toList(),
-      },
+      'create_team',
+      params: <String, dynamic>{'p_pitch_id': pitchId, 'p_name': name.trim()},
     );
     return SupabaseRepository.teamFromRow(row as Map<String, dynamic>);
-  }
-
-  /// Kadroyu kaydeder. Listede olmayan oyuncular pasifleşir (geçmiş
-  /// istatistikleri korunur).
-  Future<void> saveRoster(String teamId, List<RosterEntry> players) {
-    return _client.rpc<dynamic>('save_team_roster', params: <String, dynamic>{
-      'p_team_id': teamId,
-      'p_players': players.map((RosterEntry p) => p.toJson()).toList(),
-    });
   }
 
   /// Takımın adını değiştirir (yalnızca kaptan; RLS kontrol eder).
@@ -76,17 +60,6 @@ class TeamRepository {
     return rows.map(TeamPlayer.fromRow).toList(growable: false);
   }
 
-  /// Kadronun tam adları; yalnızca takımın kaptanı alabilir (kadro
-  /// düzenleme ekranı). Başkaları oyuncuları "Ahmet Y." biçiminde görür.
-  Future<List<RosterMember>> fetchRosterFull(String teamId) async {
-    final List<dynamic> rows = await _client.rpc<List<dynamic>>(
-      'get_team_roster_full',
-      params: <String, dynamic>{'p_team_id': teamId},
-    );
-    return rows
-        .map((dynamic r) => RosterMember.fromRow(r as Map<String, dynamic>))
-        .toList(growable: false);
-  }
 
   /// Herhangi bir takımın tamamlanmış maçları (skorlu).
   Future<List<MatchHistoryEntry>> fetchTeamHistory(String teamId) async {
@@ -260,26 +233,13 @@ class TeamRepository {
     return TeamInvitePreview.fromJson(json as Map<String, dynamic>);
   }
 
-  /// Takıma katılır. [playerId]: kadrodaki ismini seçtiyse; [addMe]: kadroya
-  /// profil adıyla eklensin; ikisi de yoksa sadece üye olur. Takım id'si döner.
-  Future<String> joinTeam(String code, {String? playerId, bool addMe = false}) async {
+  /// Takıma katılır; profil adıyla kadroya girer. Takım id'si döner.
+  Future<String> joinTeam(String code) async {
     final dynamic teamId = await _client.rpc<dynamic>(
       'join_team',
-      params: <String, dynamic>{
-        'p_code': normalizeInviteCode(code),
-        'p_player_id': playerId,
-        'p_add_me': addMe,
-      },
+      params: <String, dynamic>{'p_code': normalizeInviteCode(code)},
     );
     return teamId as String;
-  }
-
-  /// Üyenin kadrodaki ismini değiştirir (null: bağlantıyı kaldırır).
-  Future<void> setMyPlayer(String teamId, String? playerId) {
-    return _client.rpc<dynamic>('set_my_team_player', params: <String, dynamic>{
-      'p_team_id': teamId,
-      'p_player_id': playerId,
-    });
   }
 
   Future<void> leaveTeam(String teamId) {

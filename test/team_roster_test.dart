@@ -2,69 +2,10 @@ import 'dart:io';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:japonkale/features/teams/widgets/roster_editor.dart';
 import 'package:japonkale/features/teams/widgets/team_size_picker.dart';
 import 'package:japonkale/models/models.dart';
 
 void main() {
-  group('Kadro editörü', () {
-    late RosterController controller;
-
-    Widget host() => MaterialApp(
-          home: Scaffold(
-            body: SingleChildScrollView(
-              child: Form(child: RosterEditor(controller: controller)),
-            ),
-          ),
-        );
-
-    setUp(() => controller = RosterController());
-    tearDown(() => controller.dispose());
-
-    testWidgets('7 boş satırla başlar, 7 satırda silme yok', (WidgetTester tester) async {
-      await tester.pumpWidget(host());
-      expect(find.widgetWithText(TextFormField, 'Ad / takma ad'), findsNWidgets(kMinRosterSize));
-      expect(find.byIcon(Icons.remove_circle_outline_rounded), findsNothing);
-    });
-
-    testWidgets('"Yeni Oyuncu Ekle" satır ekler, fazla satır silinebilir',
-        (WidgetTester tester) async {
-      await tester.pumpWidget(host());
-      await tester.ensureVisible(find.text('Yeni Oyuncu Ekle'));
-      await tester.tap(find.text('Yeni Oyuncu Ekle'));
-      await tester.pump();
-      expect(controller.length, kMinRosterSize + 1);
-      expect(find.byIcon(Icons.remove_circle_outline_rounded), findsWidgets);
-
-      controller.removeAt(0);
-      await tester.pump();
-      expect(controller.length, kMinRosterSize);
-      expect(find.byIcon(Icons.remove_circle_outline_rounded), findsNothing);
-    });
-
-    testWidgets('ad zorunlu, soyad isteğe bağlı', (WidgetTester tester) async {
-      final GlobalKey<FormState> key = GlobalKey<FormState>();
-      await tester.pumpWidget(MaterialApp(
-        home: Scaffold(
-          body: SingleChildScrollView(
-            child: Form(key: key, child: RosterEditor(controller: controller)),
-          ),
-        ),
-      ));
-      expect(key.currentState!.validate(), isFalse);
-
-      // Yalnızca adlar (takma ad olabilir) yeterli; soyad boş kalabilir.
-      final Finder names = find.widgetWithText(TextFormField, 'Ad / takma ad');
-      for (int i = 0; i < kMinRosterSize; i++) {
-        await tester.enterText(names.at(i), 'Oyuncu$i');
-      }
-      expect(key.currentState!.validate(), isTrue);
-      expect(controller.entries.every((RosterEntry e) => e.lastName.isEmpty), isTrue);
-      expect(controller.entries.length, kMinRosterSize);
-      expect(controller.entries.first.id, isNull);
-    });
-  });
-
   testWidgets('kişi sayısı seçimi 5v5 ile 11v11 arası', (WidgetTester tester) async {
     int? picked;
     await tester.pumpWidget(MaterialApp(
@@ -115,8 +56,22 @@ void main() {
     final String sql = File(
       'supabase/migrations/20261003000000_rosters_lineups_stats.sql',
     ).readAsStringSync();
-    expect(sql, contains('jsonb_array_length(p_players) < $kMinRosterSize'));
     expect(sql, contains('team_size between $kMinTeamSize and $kMaxTeamSize'));
-    expect(sql, contains('team_roster_size(new.challenger_team_id) < $kMinRosterSize'));
+
+    // 1.2.0: teklif göndermek ve almak için iki takımda da 7 üye.
+    final String v120 = File(
+      'supabase/migrations/20261222000000_v120_member_rosters.sql',
+    ).readAsStringSync();
+    expect(v120, contains('team_roster_size(new.challenger_team_id) < $kMinRosterSize'));
+    expect(v120, contains('team_roster_size(new.opponent_team_id) < $kMinRosterSize'));
+  });
+
+  test('takımın teklif için hazır olması kadro sayısına bağlı', () {
+    const Team eksik = Team(id: 't', pitchId: 'p', captainId: 'c', name: 'A', rosterSize: 4);
+    const Team tam = Team(id: 't', pitchId: 'p', captainId: 'c', name: 'A', rosterSize: 7);
+    expect(eksik.isReady, isFalse);
+    expect(eksik.missingMembers, 3);
+    expect(tam.isReady, isTrue);
+    expect(tam.missingMembers, 0);
   });
 }

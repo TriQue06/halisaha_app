@@ -501,6 +501,7 @@ class SupabaseRepository {
       wins: (row['wins'] as num?)?.toInt() ?? 0,
       draws: (row['draws'] as num?)?.toInt() ?? 0,
       losses: (row['losses'] as num?)?.toInt() ?? 0,
+      rosterSize: (row['roster_size'] as num?)?.toInt() ?? 0,
     );
   }
 }

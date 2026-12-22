@@ -202,6 +202,7 @@ class Team {
     this.wins = 0,
     this.draws = 0,
     this.losses = 0,
+    this.rosterSize = 0,
   });
 
   final String id;
@@ -212,8 +213,17 @@ class Team {
   final int draws; // B
   final int losses; // M
 
+  /// Kadrodaki üye sayısı (kaptan dahil).
+  final int rosterSize;
+
   int get played => wins + draws + losses;
   int get points => wins * 3 + draws;
+
+  /// Maç teklifi gönderip alabilir mi? (Kaptan dahil en az 7 üye.)
+  bool get isReady => rosterSize >= kMinRosterSize;
+
+  /// Teklif için eksik üye sayısı.
+  int get missingMembers => isReady ? 0 : kMinRosterSize - rosterSize;
 }
 
 @immutable
@@ -366,7 +376,8 @@ class MatchHistoryEntry {
 // KADRO, MAÇ KADROSU, İSTATİSTİK
 // =====================================================================
 
-/// Kadroda en az bu kadar oyuncu olmalı (veritabanı da denetliyor).
+/// Maç teklifi göndermek ve almak için takımda olması gereken üye sayısı
+/// (kaptan dahil). Eforyum'da maçlar 7'ye 7; veritabanı da denetliyor.
 const int kMinRosterSize = 7;
 
 /// Maç başına takım kişi sayısı aralığı (5v5 - 11v11).
@@ -408,38 +419,6 @@ class TeamPlayer {
   final int assists;
 
   String get fullName => displayName;
-}
-
-/// Kaptanın kadro düzenleme ekranı için tam ad (`get_team_roster_full`).
-@immutable
-class RosterMember {
-  const RosterMember({required this.id, required this.firstName, required this.lastName});
-
-  factory RosterMember.fromRow(Map<String, dynamic> row) => RosterMember(
-        id: row['id'] as String,
-        firstName: (row['first_name'] as String?) ?? '',
-        lastName: (row['last_name'] as String?) ?? '',
-      );
-
-  final String id;
-  final String firstName;
-  final String lastName;
-}
-
-/// Kadro formundan gönderilen satır (id yoksa yeni oyuncu).
-@immutable
-class RosterEntry {
-  const RosterEntry({this.id, required this.firstName, required this.lastName});
-
-  final String? id;
-  final String firstName;
-  final String lastName;
-
-  Map<String, dynamic> toJson() => <String, dynamic>{
-        'id': id,
-        'first_name': firstName.trim(),
-        'last_name': lastName.trim(),
-      };
 }
 
 /// Saha gol / asist krallığındaki bir satır.
@@ -993,6 +972,7 @@ class TeamInvitePreview {
     required this.isCaptain,
     required this.isMember,
     required this.roster,
+    this.rosterSize = 0,
   });
 
   factory TeamInvitePreview.fromJson(Map<String, dynamic> json) => TeamInvitePreview(
@@ -1002,6 +982,7 @@ class TeamInvitePreview {
         captainName: (json['captain_name'] as String?) ?? '',
         isCaptain: (json['is_captain'] as bool?) ?? false,
         isMember: (json['is_member'] as bool?) ?? false,
+        rosterSize: (json['roster_size'] as num?)?.toInt() ?? 0,
         roster: ((json['roster'] as List<dynamic>?) ?? const <dynamic>[])
             .map((dynamic r) => InviteRosterSlot.fromJson(r as Map<String, dynamic>))
             .toList(growable: false),
@@ -1014,6 +995,9 @@ class TeamInvitePreview {
   final bool isCaptain;
   final bool isMember;
   final List<InviteRosterSlot> roster;
+
+  /// Kadrodaki üye sayısı (kaptan dahil).
+  final int rosterSize;
 }
 
 /// Takımın programlanmış (henüz oynanmamış) maçı.

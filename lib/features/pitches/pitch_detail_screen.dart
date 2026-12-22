@@ -13,6 +13,7 @@ import '../moderation/report_action_sheet.dart';
 import '../teams/team_form_screen.dart';
 import '../teams/team_profile_screen.dart';
 import '../teams/widgets/pitch_leaderboard.dart';
+import '../teams/widgets/team_members_section.dart';
 
 /// Saha Detay Sayfası.
 ///
@@ -145,7 +146,9 @@ class PitchDetailScreen extends ConsumerWidget {
               title: 'Kayıtlı Takımlar',
               subtitle: myTeam == null
                   ? 'Maç teklifi göndermek için önce bu sahaya takımını kaydet'
-                  : '${teams.length} takım · Rakip seç ve teklif gönder',
+                  : myTeam.isReady
+                      ? '${teams.length} takım · Rakip seç ve teklif gönder'
+                      : '${teams.length} takım · Teklif için kadron $kMinRosterSize kişi olmalı',
               icon: Icons.shield_moon_rounded,
             ),
           ),
@@ -190,8 +193,8 @@ class PitchDetailScreen extends ConsumerWidget {
                   child: _TeamRow(
                     team: team,
                     rank: index + 1,
-                    // Kendi takımıma teklif gönderemem.
-                    canChallenge: myTeam != null && myTeam.id != team.id,
+                    // Kendi takımıma teklif gönderemem; iki kadro da 7 kişi olmalı.
+                    canChallenge: myTeam != null && myTeam.id != team.id && myTeam.isReady,
                     hasActiveMatch: busyOpponentIds.contains(team.id),
                     isMyTeam: myTeam?.id == team.id,
                     onChallenge: () => _sendChallenge(context, ref, myTeam!, team, pitch),
@@ -436,6 +439,14 @@ class _TeamRow extends StatelessWidget {
                         const SizedBox(width: 6),
                         const InfoPill(label: 'Takımım'),
                       ],
+                      // Kadrosu 7'ye ulaşmamış takım teklif gönderip alamaz.
+                      if (!team.isReady) ...<Widget>[
+                        const SizedBox(width: 6),
+                        InfoPill(
+                          label: 'Kadro ${team.rosterSize}/$kMinRosterSize',
+                          icon: Icons.groups_rounded,
+                        ),
+                      ],
                     ],
                   ),
                   const SizedBox(height: 4),
@@ -467,7 +478,7 @@ class _TeamRow extends StatelessWidget {
             // MAÇ TEKLİFİ — yalnızca kullanıcının bu sahada takımı varsa.
             // Takımı yoksa buton hiç render edilmez (gizli).
             // ---------------------------------------------------------
-            if (canChallenge) ...<Widget>[
+            if (canChallenge && team.isReady) ...<Widget>[
               const SizedBox(width: 8),
               FilledButton(
                 onPressed: hasActiveMatch ? null : onChallenge,
@@ -529,13 +540,21 @@ class _MyTeamBanner extends StatelessWidget {
                   style: theme.textTheme.bodyMedium?.copyWith(fontWeight: FontWeight.w700),
                 ),
                 Text(
-                  'Diğer takımlara maç teklifi gönderebilirsin.',
+                  team.isReady
+                      ? 'Diğer takımlara maç teklifi gönderebilirsin.'
+                      : 'Kadro ${team.rosterSize}/$kMinRosterSize · Maç teklifi için '
+                          '${team.missingMembers} kişi daha davet et.',
                   style: theme.textTheme.bodySmall
                       ?.copyWith(color: theme.colorScheme.onSurfaceVariant),
                 ),
               ],
             ),
           ),
+          if (!team.isReady)
+            TextButton(
+              onPressed: () => showTeamInviteSheet(context, team),
+              child: const Text('Davet et'),
+            ),
         ],
       ),
     );
