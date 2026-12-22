@@ -29,6 +29,8 @@ abstract final class AppColors {
 
   // --- Anlamsal renkler ------------------------------------------------
   static const Color win = Color(0xFF17A45C); // Galibiyet
+  /// WhatsApp'ın marka yeşili (WhatsApp düğmeleri).
+  static const Color whatsApp = Color(0xFF25D366);
   static const Color draw = Color(0xFFE0A21B); // Beraberlik
   static const Color loss = Color(0xFFD9453D); // Mağlubiyet
   static const Color info = Color(0xFF2E7BD6);

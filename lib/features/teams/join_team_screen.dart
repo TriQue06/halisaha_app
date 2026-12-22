@@ -14,10 +14,14 @@ import 'team_profile_screen.dart';
 ///    kadrodaki ismini seç (o ismin gol/asistleri senin olur), kadroya kendini
 ///    ekle ya da sadece takip et.
 class JoinTeamScreen extends ConsumerStatefulWidget {
-  const JoinTeamScreen({super.key, this.initialCode});
+  const JoinTeamScreen({super.key, this.initialCode, this.fromLink = false});
 
   /// Bağlantıdan gelindiyse kod hazır gelir.
   final String? initialCode;
+
+  /// Davet bağlantısıyla açıldı: kod alanı gösterilmez, doğrudan takım ve
+  /// "Kadrodaki hangi isim sensin?" listesi gelir. Kod geçersizse alan açılır.
+  final bool fromLink;
 
   @override
   ConsumerState<JoinTeamScreen> createState() => _JoinTeamScreenState();
@@ -34,6 +38,9 @@ class _JoinTeamScreenState extends ConsumerState<JoinTeamScreen> {
   String? _playerId;
   bool _busy = false;
   String? _error;
+
+  /// Bağlantıyla gelindiğinde kod alanı gizli; bir sorun olursa açılır.
+  late bool _showCodeInput = !widget.fromLink;
 
   @override
   void initState() {
@@ -71,7 +78,10 @@ class _JoinTeamScreenState extends ConsumerState<JoinTeamScreen> {
       });
     } catch (e) {
       if (!mounted) return;
-      setState(() => _error = turkishMatchError(e));
+      setState(() {
+        _error = turkishMatchError(e);
+        _showCodeInput = true;
+      });
     } finally {
       if (mounted) setState(() => _busy = false);
     }
@@ -119,53 +129,55 @@ class _JoinTeamScreenState extends ConsumerState<JoinTeamScreen> {
       body: ListView(
         padding: const EdgeInsets.fromLTRB(16, 16, 16, 32),
         children: <Widget>[
-          Text(
-            'Kaptanından takımın davet kodunu iste. Katılınca maç programı, '
-            'hatırlatmalar, iptal ve sonuç bildirimleri sana da gelir.',
-            style: theme.textTheme.bodyMedium
-                ?.copyWith(color: theme.colorScheme.onSurfaceVariant),
-          ),
-          const SizedBox(height: 16),
-          Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: <Widget>[
-              Expanded(
-                child: TextField(
-                  controller: _code,
-                  enabled: !_busy,
-                  autofocus: widget.initialCode == null,
-                  textCapitalization: TextCapitalization.characters,
-                  maxLength: 9,
-                  inputFormatters: <TextInputFormatter>[
-                    FilteringTextInputFormatter.allow(RegExp('[A-Za-z0-9-]')),
-                  ],
-                  style: const TextStyle(
-                    fontSize: 20,
-                    fontWeight: FontWeight.w800,
-                    letterSpacing: 2,
+          if (_showCodeInput) ...<Widget>[
+            Text(
+              'Kaptanından takımın davet kodunu iste. Katılınca maç programı, '
+              'hatırlatmalar, iptal ve sonuç bildirimleri sana da gelir.',
+              style: theme.textTheme.bodyMedium
+                  ?.copyWith(color: theme.colorScheme.onSurfaceVariant),
+            ),
+            const SizedBox(height: 16),
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: <Widget>[
+                Expanded(
+                  child: TextField(
+                    controller: _code,
+                    enabled: !_busy,
+                    autofocus: widget.initialCode == null,
+                    textCapitalization: TextCapitalization.characters,
+                    maxLength: 9,
+                    inputFormatters: <TextInputFormatter>[
+                      FilteringTextInputFormatter.allow(RegExp('[A-Za-z0-9-]')),
+                    ],
+                    style: const TextStyle(
+                      fontSize: 20,
+                      fontWeight: FontWeight.w800,
+                      letterSpacing: 2,
+                    ),
+                    decoration: const InputDecoration(
+                      labelText: 'Davet kodu',
+                      hintText: 'ABCD-2345',
+                      prefixIcon: Icon(Icons.vpn_key_outlined),
+                      counterText: '',
+                    ),
+                    onChanged: (_) {
+                      if (_preview != null) setState(() => _preview = null);
+                    },
+                    onSubmitted: (_) => _lookup(),
                   ),
-                  decoration: const InputDecoration(
-                    labelText: 'Davet kodu',
-                    hintText: 'ABCD-2345',
-                    prefixIcon: Icon(Icons.vpn_key_outlined),
-                    counterText: '',
+                ),
+                const SizedBox(width: 10),
+                Padding(
+                  padding: const EdgeInsets.only(top: 6),
+                  child: FilledButton(
+                    onPressed: _busy ? null : _lookup,
+                    child: const Text('Bul'),
                   ),
-                  onChanged: (_) {
-                    if (_preview != null) setState(() => _preview = null);
-                  },
-                  onSubmitted: (_) => _lookup(),
                 ),
-              ),
-              const SizedBox(width: 10),
-              Padding(
-                padding: const EdgeInsets.only(top: 6),
-                child: FilledButton(
-                  onPressed: _busy ? null : _lookup,
-                  child: const Text('Bul'),
-                ),
-              ),
-            ],
-          ),
+              ],
+            ),
+          ],
           if (_error != null) ...<Widget>[
             const SizedBox(height: 10),
             Text(_error!, style: TextStyle(color: theme.colorScheme.error)),

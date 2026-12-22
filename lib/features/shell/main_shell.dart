@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../core/services/invite_link_service.dart';
 import '../../core/services/push_service.dart';
 import '../../models/models.dart';
 import '../../state/app_providers.dart';
@@ -12,6 +13,7 @@ import '../matches/matches_screen.dart';
 import '../notifications/notification_routing.dart';
 import '../pitches/pitches_screen.dart';
 import '../profile/profile_screen.dart';
+import '../teams/join_team_screen.dart';
 import '../teams/match_detail_screen.dart';
 import '../../state/team_providers.dart';
 
@@ -49,7 +51,12 @@ class _MainShellState extends ConsumerState<MainShell> {
     PushService.onNotificationTap = _openFromNotification;
     WidgetsBinding.instance.addPostFrameCallback((_) {
       PushService.consumePendingTap();
+      _openInviteLink();
     });
+
+    // Takım davet bağlantısı: uygulama kapalıyken dokunulan bağlantı
+    // açılışta, açıkken dokunulan anında "hangi isim sensin?" ekranını açar.
+    InviteLinkService.pendingCode.addListener(_openInviteLink);
 
     // Canlı yenileme: rakip teklifi kabul edince, skor girince vb. kullanıcı
     // uygulamadan çıkıp girmeden değişikliği görsün.
@@ -65,6 +72,17 @@ class _MainShellState extends ConsumerState<MainShell> {
       onPause: _stopPolling,
     );
     _startPolling();
+  }
+
+  void _openInviteLink() {
+    if (!mounted || InviteLinkService.pendingCode.value == null) return;
+    final String? code = InviteLinkService.take();
+    if (code == null) return;
+    Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (_) => JoinTeamScreen(initialCode: code, fromLink: true),
+      ),
+    );
   }
 
   AppLifecycleListener? _lifecycle;
@@ -98,6 +116,7 @@ class _MainShellState extends ConsumerState<MainShell> {
     if (PushService.onForegroundMessage == _refreshLive) {
       PushService.onForegroundMessage = null;
     }
+    InviteLinkService.pendingCode.removeListener(_openInviteLink);
     _stopPolling();
     _lifecycle?.dispose();
     super.dispose();

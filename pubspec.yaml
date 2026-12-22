@@ -1,7 +1,7 @@
 name: japonkale
 description: "Japon Kale - İzmir halı saha maç ve kaleci bulma uygulaması."
 publish_to: 'none'
-version: 1.1.0+14
+version: 1.1.1+15
 
 environment:
   sdk: '>=3.3.0 <4.0.0'
@@ -31,6 +31,10 @@ dependencies:
 
   # Yardımcı Paketler (Telefon Arama, Tarih & Ayarlar)
   url_launcher: ^6.2.5
+  # Davet bağlantısı: trique06.github.io/katil/?kod=... uygulamayı açar.
+  app_links: ^7.0.0
+  # WhatsApp logosu (maç iletişim ve davet paylaşma düğmeleri).
+  font_awesome_flutter: ^10.8.0
   intl: 0.20.3
   shared_preferences: ^2.2.3
 

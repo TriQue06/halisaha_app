@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:font_awesome_flutter/font_awesome_flutter.dart';
 import 'package:intl/intl.dart';
 
 import '../../../core/theme/app_colors.dart';
@@ -302,10 +303,14 @@ class _ContactPanel extends StatelessWidget {
               ],
             ),
           ),
-          IconButton.filledTonal(
+          IconButton.filled(
             tooltip: 'WhatsApp',
             onPressed: () => PhoneLauncher.whatsApp(context, match.opponentPhone),
-            icon: const Icon(Icons.chat_rounded, size: 18),
+            style: IconButton.styleFrom(
+              backgroundColor: AppColors.whatsApp,
+              foregroundColor: Colors.white,
+            ),
+            icon: const FaIcon(FontAwesomeIcons.whatsapp, size: 20),
           ),
           const SizedBox(width: 6),
           FilledButton.icon(

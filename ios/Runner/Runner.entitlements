@@ -10,5 +10,10 @@
 	<array>
 		<string>Default</string>
 	</array>
+	<!-- Davet baglantisi (Universal Link): omersarikan35.github.io/katil/... -->
+	<key>com.apple.developer.associated-domains</key>
+	<array>
+		<string>applinks:omersarikan35.github.io</string>
+	</array>
 </dict>
 </plist>
