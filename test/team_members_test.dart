@@ -1,4 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:japonkale/core/services/invite_link_service.dart';
 import 'package:japonkale/core/utils/match_errors.dart';
 import 'package:japonkale/features/teams/widgets/team_members_section.dart';
 import 'package:japonkale/models/models.dart';
@@ -19,11 +20,25 @@ void main() {
       expect(formatInviteCode('ABC'), 'ABC');
     });
 
-    test('WhatsApp mesajı takım adını, kodu ve indirme sayfasını içerir', () {
+    test('WhatsApp mesajı takım adını, davet bağlantısını ve kodu içerir', () {
       final String text = teamInviteMessage('Akıncılarspor', 'ABCD2345');
       expect(text, contains('Akıncılarspor'));
+      expect(text, contains('https://omersarikan35.github.io/katil/?kod=ABCD2345'));
       expect(text, contains('ABCD-2345'));
-      expect(text, contains(kAppDownloadUrl));
+    });
+
+    test('davet bağlantısından kod okunur, başka bağlantılar yok sayılır', () {
+      expect(
+        InviteLinkService.codeFrom(Uri.parse('https://omersarikan35.github.io/katil/?kod=abcd-2345')),
+        'ABCD2345',
+      );
+      expect(
+        InviteLinkService.codeFrom(Uri.parse('https://omersarikan35.github.io/katil?kod=ABCD2345')),
+        'ABCD2345',
+      );
+      expect(InviteLinkService.codeFrom(Uri.parse('https://omersarikan35.github.io/katil/')), isNull);
+      expect(InviteLinkService.codeFrom(Uri.parse('https://omersarikan35.github.io/katil/?kod=ABC')), isNull);
+      expect(InviteLinkService.codeFrom(Uri.parse('https://ornek.com/katil/?kod=ABCD2345')), isNull);
     });
   });
 

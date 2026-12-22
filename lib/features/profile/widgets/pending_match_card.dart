@@ -7,6 +7,7 @@ import '../../../core/utils/match_errors.dart';
 import '../../../core/utils/phone_launcher.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/widgets/common_widgets.dart';
+import '../../../core/widgets/whatsapp_icon.dart';
 import '../../../data/moderation_repository.dart';
 import '../../../models/models.dart';
 import '../../../state/app_providers.dart';
@@ -302,10 +303,14 @@ class _ContactPanel extends StatelessWidget {
               ],
             ),
           ),
-          IconButton.filledTonal(
+          IconButton.filled(
             tooltip: 'WhatsApp',
             onPressed: () => PhoneLauncher.whatsApp(context, match.opponentPhone),
-            icon: const Icon(Icons.chat_rounded, size: 18),
+            style: IconButton.styleFrom(
+              backgroundColor: AppColors.whatsApp,
+              foregroundColor: Colors.white,
+            ),
+            icon: const WhatsAppIcon(size: 20),
           ),
           const SizedBox(width: 6),
           FilledButton.icon(

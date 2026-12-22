@@ -3,8 +3,11 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:url_launcher/url_launcher.dart';
 
+import '../../../core/services/invite_link_service.dart';
+import '../../../core/theme/app_colors.dart';
 import '../../../core/utils/match_errors.dart';
 import '../../../core/widgets/common_widgets.dart';
+import '../../../core/widgets/whatsapp_icon.dart';
 import '../../../models/models.dart';
 import '../../../state/team_providers.dart';
 
@@ -12,11 +15,14 @@ import '../../../state/team_providers.dart';
 const String kAppDownloadUrl = 'https://trique06.github.io/halisaha_app/indir/';
 
 /// WhatsApp'a yapıştırılacak davet mesajı.
+///
+/// Bağlantı uygulama yüklüyse doğrudan "Kadrodaki hangi isim sensin?"
+/// ekranını açar; değilse kodu ve mağaza düğmelerini gösteren sayfayı.
 String teamInviteMessage(String teamName, String code) =>
     '$teamName takımına katıl! ⚽\n'
-    'Japon Kale\'de Profil → Takımlarım → "Davet koduyla katıl" kısmına '
-    'bu kodu gir: ${formatInviteCode(code)}\n'
-    'Uygulama yoksa: $kAppDownloadUrl';
+    'Katılmak için dokun: ${InviteLinkService.linkFor(code)}\n'
+    'Ya da Japon Kale\'de Profil → Takımlarım → "Davet koduyla katıl" '
+    'kısmına bu kodu gir: ${formatInviteCode(code)}';
 
 /// Kaptanın davet kodu penceresi: kopyala, WhatsApp'ta paylaş, yenile.
 Future<void> showTeamInviteSheet(BuildContext context, Team team) {
@@ -153,8 +159,12 @@ class _InviteSheetState extends ConsumerState<_InviteSheet> {
             const SizedBox(height: 16),
             FilledButton.icon(
               onPressed: code == null || _busy ? null : () => _share(code),
-              icon: const Icon(Icons.chat_rounded),
+              icon: const WhatsAppIcon(size: 20),
               label: const Text('WhatsApp\'ta paylaş'),
+              style: FilledButton.styleFrom(
+                backgroundColor: AppColors.whatsApp,
+                foregroundColor: Colors.white,
+              ),
             ),
             const SizedBox(height: 8),
             Row(

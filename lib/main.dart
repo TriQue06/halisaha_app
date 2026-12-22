@@ -9,6 +9,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 
 import 'core/config/app_config.dart';
 import 'core/services/error_reporter.dart';
+import 'core/services/invite_link_service.dart';
 import 'core/services/push_service.dart';
 import 'core/theme/app_theme.dart';
 import 'features/auth/auth_gate.dart';
@@ -51,6 +52,8 @@ Future<void> _initializeServices() async {
   // Beklenmiyor: ilk açılıştaki bildirim izni sorusu cevaplanana kadar
   // uygulama açılışta takılı kalmasın. Kendi içinde hataları yakalıyor.
   if (!kIsWeb) unawaited(PushService.initialize());
+  // Takım davet bağlantıları (omersarikan35.github.io/katil/?kod=...).
+  if (!kIsWeb) unawaited(InviteLinkService.initialize());
 }
 
 class JaponKaleApp extends ConsumerWidget {
