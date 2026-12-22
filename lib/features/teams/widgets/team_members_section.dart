@@ -1,13 +1,13 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:font_awesome_flutter/font_awesome_flutter.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../../../core/services/invite_link_service.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/utils/match_errors.dart';
 import '../../../core/widgets/common_widgets.dart';
+import '../../../core/widgets/whatsapp_icon.dart';
 import '../../../models/models.dart';
 import '../../../state/team_providers.dart';
 
@@ -158,7 +158,7 @@ class _InviteSheetState extends ConsumerState<_InviteSheet> {
             const SizedBox(height: 16),
             FilledButton.icon(
               onPressed: code == null || _busy ? null : () => _share(code),
-              icon: const FaIcon(FontAwesomeIcons.whatsapp, size: 20),
+              icon: const WhatsAppIcon(size: 20),
               label: const Text('WhatsApp\'ta paylaş'),
               style: FilledButton.styleFrom(
                 backgroundColor: AppColors.whatsApp,
