@@ -87,6 +87,30 @@ void main() {
       expect(p.roster.first.displayName, 'Ali K.');
     });
 
+    test('kadro satırı istatistiği doğru üyeye bağlar', () {
+      const TeamMember captain =
+          TeamMember(userId: 'u1', displayName: 'Ali K.', role: TeamRole.captain, isMe: true);
+      const TeamMember member = TeamMember(
+          userId: 'u2',
+          displayName: 'Ece A.',
+          role: TeamRole.member,
+          isMe: false,
+          playerId: 'p2');
+      const List<TeamMember> members = <TeamMember>[captain, member];
+      const TeamPlayer p1 = TeamPlayer(
+          id: 'p1', teamId: 't', displayName: 'Ali K.', appearances: 6, goals: 4, assists: 2);
+      const TeamPlayer p2 = TeamPlayer(id: 'p2', teamId: 't', displayName: 'Ece A.');
+      const TeamPlayer p3 = TeamPlayer(id: 'p3', teamId: 't', displayName: 'Can D.');
+
+      expect(playerForMember(member, members, const <TeamPlayer>[p1, p2])?.id, 'p2');
+      // Sunucu kaptanın player_id'sini vermiyor; boşta kalan tek satır onun.
+      expect(playerForMember(captain, members, const <TeamPlayer>[p1, p2])?.id, 'p1');
+      // Belirsizse yanlış kişinin golleri yazılmasın.
+      expect(playerForMember(captain, members, const <TeamPlayer>[p1, p2, p3]), isNull);
+      expect(playerForMember(captain, members, const <TeamPlayer>[]), isNull);
+      expect(playerStatsLabel(p1), '6 maç · 4 gol · 2 asist');
+    });
+
     test('maç durumu veritabanı değerinden okunur', () {
       expect(matchStatusFromDb('scheduled'), MatchStatus.scheduled);
       expect(matchStatusFromDb('completed'), MatchStatus.completed);

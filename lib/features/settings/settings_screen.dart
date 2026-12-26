@@ -5,25 +5,20 @@ import 'package:package_info_plus/package_info_plus.dart';
 
 import '../../core/config/app_config.dart';
 import '../../core/theme/app_colors.dart';
-import '../../core/theme/app_theme.dart';
 import '../../core/utils/link_launcher.dart';
 import '../../core/widgets/common_widgets.dart';
 import '../../core/widgets/theme_selector.dart';
 import '../../state/auth_controller.dart';
-import '../../state/settings_controller.dart';
 import '../moderation/blocked_users_screen.dart';
 import 'delete_account_dialog.dart';
 import 'notification_settings.dart';
 
-/// Ayarlar sekmesi: tema, yazı boyutu ve bildirim tercihleri.
+/// Ayarlar sekmesi: tema ve bildirim tercihleri.
 class SettingsScreen extends ConsumerWidget {
   const SettingsScreen({super.key});
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final AppSettings settings = ref.watch(settingsProvider);
-    final SettingsController controller = ref.read(settingsProvider.notifier);
-
     return Scaffold(
       appBar: AppBar(title: const Text('Ayarlar')),
       body: ListView(
@@ -31,16 +26,7 @@ class SettingsScreen extends ConsumerWidget {
         children: <Widget>[
           // --- GÖRÜNÜM -------------------------------------------------
           const SectionHeader(title: 'Görünüm', icon: Icons.palette_outlined),
-          _SettingsGroup(
-            children: <Widget>[
-              const ThemeSelector(),
-              const Divider(height: 1, indent: 16, endIndent: 16),
-              _TextScaleTile(
-                value: settings.textScale,
-                onChanged: controller.setTextScale,
-              ),
-            ],
-          ),
+          const _SettingsGroup(children: <Widget>[ThemeSelector()]),
 
           // --- BİLDİRİMLER ---------------------------------------------
           const SectionHeader(
@@ -151,92 +137,6 @@ class SettingsScreen extends ConsumerWidget {
     );
   }
 
-}
-
-/// Yazı puntosu slider'ı — uygulama genelindeki text scale factor'ü değiştirir.
-class _TextScaleTile extends StatelessWidget {
-  const _TextScaleTile({required this.value, required this.onChanged});
-
-  final double value;
-  final ValueChanged<double> onChanged;
-
-  String get _label => switch (value) {
-        < 0.9 => 'Küçük',
-        < 1.05 => 'Normal',
-        < 1.25 => 'Büyük',
-        _ => 'Çok Büyük',
-      };
-
-  @override
-  Widget build(BuildContext context) {
-    final ThemeData theme = Theme.of(context);
-
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(16, 10, 16, 14),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: <Widget>[
-          Row(
-            children: <Widget>[
-              Icon(Icons.format_size_rounded,
-                  color: theme.colorScheme.onSurfaceVariant),
-              const SizedBox(width: 14),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: <Widget>[
-                    Text(
-                      'Yazı Boyutu',
-                      style: theme.textTheme.bodyLarge
-                          ?.copyWith(fontWeight: FontWeight.w600),
-                    ),
-                    Text(
-                      '$_label · ${(value * 100).round()}%',
-                      style: theme.textTheme.bodySmall
-                          ?.copyWith(color: theme.colorScheme.onSurfaceVariant),
-                    ),
-                  ],
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 4),
-          Row(
-            children: <Widget>[
-              const Text('A',
-                  style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700)),
-              Expanded(
-                child: Slider(
-                  value: value,
-                  min: 0.8,
-                  max: 1.4,
-                  // 0.05'lik adımlar
-                  divisions: 12,
-                  label: _label,
-                  onChanged: onChanged,
-                ),
-              ),
-              const Text('A',
-                  style: TextStyle(fontSize: 21, fontWeight: FontWeight.w700)),
-            ],
-          ),
-          // Canlı önizleme
-          Container(
-            width: double.infinity,
-            padding: const EdgeInsets.all(12),
-            decoration: BoxDecoration(
-              color: theme.colorScheme.surfaceContainerHighest,
-              borderRadius: BorderRadius.circular(AppTheme.radiusSm),
-            ),
-            child: Text(
-              'Örnek: Bornova Kartalları — Ege FC maçı Cumartesi 21:00',
-              style: theme.textTheme.bodyMedium,
-            ),
-          ),
-        ],
-      ),
-    );
-  }
 }
 
 /// Destek e-postasını sürüm ve platform bilgisi hazır şekilde açar; hata

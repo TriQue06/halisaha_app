@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 
 import 'package:firebase_core/firebase_core.dart';
@@ -81,7 +82,8 @@ class NotificationTap {
 /// Push bildirimlerinin tek giriş noktası.
 ///
 /// Sorumlulukları:
-///  * Firebase'i başlatmak ve bildirim iznini istemek (Android 13+ zorunlu),
+///  * Firebase'i başlatmak,
+///  * ana ekranda bildirim iznini istemek ([askPermission]),
 ///  * FCM cihaz token'ını Supabase'e yazmak (`register_device_token`),
 ///  * uygulama ön plandayken bildirimi elle çizmek — FCM bu durumda
 ///    sistem bildirimi göstermez.
@@ -134,10 +136,10 @@ class PushService {
 
       await _setupLocalNotifications();
 
-      // Android 13+ ve iOS'ta çalışma zamanı izni. Reddedilirse token yine
-      // alınır ama sistem bildirimi göstermez — bu bilinçli: kullanıcı daha
-      // sonra ayarlardan izin verirse ekstra kod gerekmeden çalışmaya başlar.
-      await FirebaseMessaging.instance.requestPermission();
+      // İzin burada İSTENMEZ: açılışta sorulduğunda, tam o anda uygulamadan
+      // çıkan kullanıcının kilit ekranında pencere takılı kalabiliyordu.
+      // Ana ekran açılınca [askPermission] soruyor. Token izinsiz de alınır.
+      if (!_ready.isCompleted) _ready.complete();
 
       // Oturum açıldığında/kapandığında token'ı kaydet ya da sil.
       Supabase.instance.client.auth.onAuthStateChange.listen((AuthState state) {
@@ -176,6 +178,39 @@ class PushService {
       }
     }
   }
+
+  /// Firebase kullanıma hazır olunca tamamlanır.
+  static final Completer<void> _ready = Completer<void>();
+  static bool _permissionAsked = false;
+  static bool _askingPermission = false;
+
+  /// Bildirim iznini ister (Android 13+ ve iOS). Ana ekran açılınca ve
+  /// uygulama öne her geldiğinde çağrılır; açılış başına en çok bir kez sorar.
+  ///
+  /// Yalnızca uygulama gerçekten ekrandayken sorar: kısa bir süre bekleyip
+  /// yeniden bakar, bu arada çıkan kullanıcıya bir sonraki dönüşünde sorulur.
+  /// Reddedilirse token yine kayıtlı kalır; kullanıcı ayarlardan izin
+  /// verirse ekstra kod gerekmeden bildirimler gelmeye başlar.
+  static Future<void> askPermission() async {
+    // Başlatılmadıysa (web, widget testi) yapılacak bir şey yok.
+    if (!_initialized || _permissionAsked || _askingPermission) return;
+    _askingPermission = true;
+    try {
+      await _ready.future;
+      if (!_isOnScreen) return;
+      await Future<void>.delayed(const Duration(seconds: 1));
+      if (!_isOnScreen) return;
+      _permissionAsked = true;
+      await FirebaseMessaging.instance.requestPermission();
+    } catch (error) {
+      debugPrint('Bildirim izni istenemedi: $error');
+    } finally {
+      _askingPermission = false;
+    }
+  }
+
+  static bool get _isOnScreen =>
+      WidgetsBinding.instance.lifecycleState == AppLifecycleState.resumed;
 
   static AppLifecycleListener? _lifecycle;
   static const MethodChannel _iosPushChannel = MethodChannel('japonkale/push');
@@ -287,7 +322,12 @@ class PushService {
   static Future<void> _setupLocalNotifications() async {
     const AndroidInitializationSettings android =
         AndroidInitializationSettings('@mipmap/ic_launcher');
-    const DarwinInitializationSettings ios = DarwinInitializationSettings();
+    // Varsayılanı açılışta izin istemek; izin [askPermission] ile soruluyor.
+    const DarwinInitializationSettings ios = DarwinInitializationSettings(
+      requestAlertPermission: false,
+      requestBadgePermission: false,
+      requestSoundPermission: false,
+    );
 
     await _local.initialize(
       const InitializationSettings(android: android, iOS: ios),

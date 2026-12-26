@@ -88,12 +88,6 @@ class _TeamProfileScreenState extends ConsumerState<TeamProfileScreen> {
         actions: <Widget>[
           if (isMine)
             IconButton(
-              tooltip: 'Oyuncu davet et',
-              icon: const Icon(Icons.person_add_alt_1_rounded),
-              onPressed: () => showTeamInviteSheet(context, team),
-            ),
-          if (isMine)
-            IconButton(
               tooltip: 'Takım adını değiştir',
               icon: const Icon(Icons.edit_outlined),
               onPressed: () => showRenameTeamDialog(context, team),
@@ -115,34 +109,31 @@ class _TeamProfileScreenState extends ConsumerState<TeamProfileScreen> {
                 padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
                 child: RosterProgressCard(team: team, isCaptain: isMine),
               ),
-            SectionHeader(
-              title: 'Kadro',
-              subtitle: '${team.rosterSize} üye',
-              icon: Icons.groups_rounded,
-              action: isMine
-                  ? TextButton.icon(
-                      onPressed: () => showTeamInviteSheet(context, team),
-                      icon: const Icon(Icons.person_add_alt_1_rounded, size: 18),
-                      label: const Text('Davet et'),
-                    )
-                  : null,
-            ),
-            if (rosterAsync.isLoading)
-              const Padding(
-                padding: EdgeInsets.all(16),
-                child: Center(child: CircularProgressIndicator()),
-              )
-            else if (roster.isEmpty)
-              const EmptyState(
-                icon: Icons.person_off_outlined,
-                title: 'Kadroda kimse yok',
-                compact: true,
-              )
-            else
-              Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 16),
-                child: _RosterTable(players: roster),
+            if (isInsider)
+              TeamMembersSection(team: team, isCaptain: isMine)
+            else ...<Widget>[
+              SectionHeader(
+                title: 'Kadro',
+                subtitle: '${team.rosterSize} üye',
+                icon: Icons.groups_rounded,
               ),
+              if (rosterAsync.isLoading && !rosterAsync.hasValue)
+                const Padding(
+                  padding: EdgeInsets.all(16),
+                  child: Center(child: CircularProgressIndicator()),
+                )
+              else if (roster.isEmpty)
+                const EmptyState(
+                  icon: Icons.person_off_outlined,
+                  title: 'Kadroda kimse yok',
+                  compact: true,
+                )
+              else
+                Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 16),
+                  child: _PublicRoster(players: roster),
+                ),
+            ],
             if (isInsider && upcoming.isNotEmpty) ...<Widget>[
               SectionHeader(
                 title: 'Yaklaşan Maçlar',
@@ -155,8 +146,6 @@ class _TeamProfileScreenState extends ConsumerState<TeamProfileScreen> {
                   child: _UpcomingTile(match: m),
                 ),
             ],
-            if (isInsider)
-              TeamMembersSection(team: team, isCaptain: isMine),
             SectionHeader(
               title: 'Maç Geçmişi',
               subtitle: '${history.length} tamamlanmış maç',
@@ -366,9 +355,10 @@ class _TeamHeader extends StatelessWidget {
   }
 }
 
-/// Oyuncu | Maç | Gol | Asist tablosu (gol sayısına göre sıralı).
-class _RosterTable extends StatelessWidget {
-  const _RosterTable({required this.players});
+/// Takıma dışarıdan bakanların gördüğü kadro: isim ve maç/gol/asist
+/// (gol sayısına göre sıralı).
+class _PublicRoster extends StatelessWidget {
+  const _PublicRoster({required this.players});
 
   final List<TeamPlayer> players;
 
@@ -379,44 +369,20 @@ class _RosterTable extends StatelessWidget {
         final int byGoals = b.goals.compareTo(a.goals);
         return byGoals != 0 ? byGoals : b.assists.compareTo(a.assists);
       });
-    final TextStyle? head = theme.textTheme.labelSmall?.copyWith(
-      fontWeight: FontWeight.w800,
-      color: theme.colorScheme.onSurfaceVariant,
-    );
-
-    Widget cell(String text, {TextStyle? style}) => SizedBox(
-          width: 44,
-          child: Text(text, textAlign: TextAlign.center, style: style),
-        );
 
     return Card(
-      child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-        child: Column(
-          children: <Widget>[
-            Row(
-              children: <Widget>[
-                Expanded(child: Text('OYUNCU', style: head)),
-                cell('MAÇ', style: head),
-                cell('GOL', style: head),
-                cell('ASİST', style: head),
-              ],
-            ),
-            const Divider(),
-            for (final TeamPlayer p in sorted)
-              Padding(
-                padding: const EdgeInsets.symmetric(vertical: 5),
-                child: Row(
-                  children: <Widget>[
-                    Expanded(child: Text(p.fullName, overflow: TextOverflow.ellipsis)),
-                    cell('${p.appearances}'),
-                    cell('${p.goals}', style: const TextStyle(fontWeight: FontWeight.w800)),
-                    cell('${p.assists}'),
-                  ],
-                ),
+      child: Column(
+        children: <Widget>[
+          for (final TeamPlayer p in sorted)
+            ListTile(
+              leading: CircleAvatar(
+                backgroundColor: theme.colorScheme.primary.withValues(alpha: 0.12),
+                child: Icon(Icons.person_rounded, color: theme.colorScheme.primary),
               ),
-          ],
-        ),
+              title: Text(p.fullName),
+              subtitle: Text(playerStatsLabel(p)),
+            ),
+        ],
       ),
     );
   }

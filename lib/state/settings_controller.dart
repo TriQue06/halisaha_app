@@ -7,17 +7,11 @@ import 'package:shared_preferences/shared_preferences.dart';
 class AppSettings {
   const AppSettings({
     this.themeMode = ThemeMode.system,
-    this.textScale = 1.0,
   });
 
-  final ThemeMode themeMode;
-
-  /// Uygulama içi yazı boyutu çarpanı (0.8 - 1.4). Telefonun erişilebilirlik
-  /// yazı boyutunun ÜZERİNE uygulanır, onu ezmez.
-  ///
   /// Bildirim tercihleri burada değil: push gönderimini etkileyebilmeleri
   /// için sunucuda (profiles) tutuluyorlar.
-  final double textScale;
+  final ThemeMode themeMode;
 
   /// Yalnızca "koyu seçili mi" bilgisi; sistem modunda anlamı yoktur,
   /// gerçek görünüm için `Theme.of(context).brightness` kullanılmalı.
@@ -25,11 +19,9 @@ class AppSettings {
 
   AppSettings copyWith({
     ThemeMode? themeMode,
-    double? textScale,
   }) {
     return AppSettings(
       themeMode: themeMode ?? this.themeMode,
-      textScale: textScale ?? this.textScale,
     );
   }
 }
@@ -40,7 +32,6 @@ class SettingsController extends Notifier<AppSettings> {
   /// değerli (system/light/dark); eskisi ilk açılışta göç ettiriliyor.
   static const String _kThemeDark = 'settings.theme_dark';
   static const String _kThemeMode = 'settings.theme_mode';
-  static const String _kTextScale = 'settings.text_scale';
 
   SharedPreferences? _prefs;
 
@@ -75,10 +66,7 @@ class SettingsController extends Notifier<AppSettings> {
             ? (prefs.getBool(_kThemeDark)! ? ThemeMode.dark : ThemeMode.light)
             : ThemeMode.system;
 
-    state = AppSettings(
-      themeMode: mode,
-      textScale: prefs.getDouble(_kTextScale) ?? 1.0,
-    );
+    state = AppSettings(themeMode: mode);
   }
 
   /// Tema modunu ayarlar (sistem / açık / koyu).
@@ -90,12 +78,6 @@ class SettingsController extends Notifier<AppSettings> {
   /// Açık ↔ koyu arasında gider gelir; sistem modundayken o anki
   /// görünümün tersine geçer.
   void toggleTheme(bool isDark) => setThemeMode(isDark ? ThemeMode.dark : ThemeMode.light);
-
-  void setTextScale(double scale) {
-    final double clamped = scale.clamp(0.8, 1.4);
-    state = state.copyWith(textScale: clamped);
-    _prefs?.setDouble(_kTextScale, clamped);
-  }
 }
 
 final NotifierProvider<SettingsController, AppSettings> settingsProvider =

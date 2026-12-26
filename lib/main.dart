@@ -49,8 +49,8 @@ Future<void> _initializeServices() async {
   }
 
   // Web sürümünde push bildirimi yok (web implementasyonu kurulu değil).
-  // Beklenmiyor: ilk açılıştaki bildirim izni sorusu cevaplanana kadar
-  // uygulama açılışta takılı kalmasın. Kendi içinde hataları yakalıyor.
+  // Beklenmiyor: uygulama açılışta takılı kalmasın. Kendi içinde hataları
+  // yakalıyor. Bildirim izni burada değil, ana ekranda soruluyor.
   if (!kIsWeb) unawaited(PushService.initialize());
   // Takım davet bağlantıları (omersarikan35.github.io/katil/?kod=...).
   if (!kIsWeb) unawaited(InviteLinkService.initialize());
@@ -76,15 +76,11 @@ class JaponKaleApp extends ConsumerWidget {
         GlobalWidgetsLocalizations.delegate,
         GlobalCupertinoLocalizations.delegate,
       ],
-      // Ayarlardaki yazı boyutu, telefonun erişilebilirlik yazı boyutunun
-      // üzerine çarpan olarak uygulanır (önceden sistem ayarını eziyordu).
-      // Düzen bozulmasın diye toplam 0.8 - 2.0 aralığında tutulur.
+      // Yazı boyutu her telefonda %100'de sabit: telefonun kendi yazı
+      // boyutu ayarı da uygulanmaz (bilinçli tercih, 1.2.1).
       builder: (BuildContext context, Widget? child) {
-        final MediaQueryData media = MediaQuery.of(context);
-        final double system = media.textScaler.scale(14) / 14;
-        final double scale = (system * settings.textScale).clamp(0.8, 2.0);
         return MediaQuery(
-          data: media.copyWith(textScaler: TextScaler.linear(scale)),
+          data: MediaQuery.of(context).copyWith(textScaler: TextScaler.noScaling),
           child: child ?? const SizedBox.shrink(),
         );
       },

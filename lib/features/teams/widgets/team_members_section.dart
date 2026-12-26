@@ -16,7 +16,7 @@ const String kAppDownloadUrl = 'https://trique06.github.io/halisaha_app/indir/';
 
 /// WhatsApp'a yapıştırılacak davet mesajı.
 ///
-/// Bağlantı uygulama yüklüyse doğrudan "Kadrodaki hangi isim sensin?"
+/// Bağlantı uygulama yüklüyse doğrudan takıma katılma
 /// ekranını açar; değilse kodu ve mağaza düğmelerini gösteren sayfayı.
 String teamInviteMessage(String teamName, String code) =>
     '$teamName takımına katıl! ⚽\n'
@@ -193,9 +193,41 @@ class _InviteSheetState extends ConsumerState<_InviteSheet> {
   }
 }
 
-/// Takım profilindeki "Üyeler" bölümü. Yalnızca kaptan ve üyeler görür.
+/// "6 maç · 4 gol · 2 asist".
+String playerStatsLabel(TeamPlayer p) =>
+    '${p.appearances} maç · ${p.goals} gol · ${p.assists} asist';
+
+/// Üyenin istatistik satırı (maç/gol/asist).
 ///
-/// Kaptan üyeyi çıkarabilir; üye takımdan ayrılabilir.
+/// Sunucu kaptan için `player_id` döndürmüyor. Kadro yalnızca kaptan ve
+/// üyelerden oluştuğu için, hiçbir üyeye bağlı olmayan tek satır kaptanındır.
+TeamPlayer? playerForMember(
+  TeamMember member,
+  List<TeamMember> members,
+  List<TeamPlayer> roster,
+) {
+  if (member.playerId != null) {
+    for (final TeamPlayer p in roster) {
+      if (p.id == member.playerId) return p;
+    }
+    return null;
+  }
+  if (!member.isCaptain) return null;
+  final Set<String> linked = <String>{
+    for (final TeamMember m in members)
+      if (m.playerId != null) m.playerId!,
+  };
+  final List<TeamPlayer> rest =
+      roster.where((TeamPlayer p) => !linked.contains(p.id)).toList(growable: false);
+  return rest.length == 1 ? rest.first : null;
+}
+
+/// Takım profilindeki "Kadro" bölümü, takımın içindekiler için: fotoğraf,
+/// isim, görev ve maç/gol/asist. (Dışarıdan bakanlar [TeamPlayer] listesini
+/// görür; üye bilgilerini sunucu yalnızca takıma veriyor.)
+///
+/// Kaptan üyeyi çıkarabilir; üye takımdan ayrılabilir. Bu ekrandaki tek
+/// "Davet et" düğmesi buradadır.
 class TeamMembersSection extends ConsumerWidget {
   const TeamMembersSection({
     super.key,
@@ -210,15 +242,17 @@ class TeamMembersSection extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final AsyncValue<List<TeamMember>> async = ref.watch(teamMembersProvider(team.id));
     final List<TeamMember> members = async.valueOrNull ?? const <TeamMember>[];
+    final List<TeamPlayer> roster =
+        ref.watch(teamRosterProvider(team.id)).valueOrNull ?? const <TeamPlayer>[];
     final int memberCount = members.where((TeamMember m) => !m.isCaptain).length;
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: <Widget>[
         SectionHeader(
-          title: 'Üyeler',
-          subtitle: async.hasValue ? '$memberCount üye + kaptan' : null,
-          icon: Icons.how_to_reg_rounded,
+          title: 'Kadro',
+          subtitle: '${async.hasValue ? members.length : team.rosterSize} üye',
+          icon: Icons.groups_rounded,
           action: isCaptain
               ? TextButton.icon(
                   onPressed: () => showTeamInviteSheet(context, team),
@@ -235,7 +269,7 @@ class TeamMembersSection extends ConsumerWidget {
         else if (async.hasError && !async.hasValue)
           EmptyState(
             icon: Icons.cloud_off_rounded,
-            title: 'Üyeler yüklenemedi',
+            title: 'Kadro yüklenemedi',
             message: turkishMatchError(async.error!),
             compact: true,
           )
@@ -246,13 +280,18 @@ class TeamMembersSection extends ConsumerWidget {
               child: Column(
                 children: <Widget>[
                   for (final TeamMember m in members)
-                    _MemberTile(team: team, member: m, isCaptain: isCaptain),
+                    _MemberTile(
+                      team: team,
+                      member: m,
+                      isCaptain: isCaptain,
+                      stats: playerForMember(m, members, roster),
+                    ),
                   if (isCaptain && memberCount == 0)
                     Padding(
                       padding: const EdgeInsets.fromLTRB(16, 4, 16, 14),
                       child: Text(
                         'Henüz üye yok. "Davet et" ile kodu WhatsApp grubunuza at; '
-                        'katılanlara maç bildirimleri gider.',
+                        'katılan herkes kadroya girer.',
                         style: Theme.of(context).textTheme.bodySmall,
                       ),
                     ),
@@ -270,16 +309,22 @@ class _MemberTile extends ConsumerWidget {
     required this.team,
     required this.member,
     required this.isCaptain,
+    this.stats,
   });
 
   final Team team;
   final TeamMember member;
   final bool isCaptain;
 
+  /// Maç/gol/asist; henüz yüklenmediyse null.
+  final TeamPlayer? stats;
+
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final ThemeData theme = Theme.of(context);
-    final String subtitle = member.isCaptain ? 'Kaptan' : 'Üye';
+    final String role = member.isCaptain ? 'Kaptan' : 'Üye';
+    final TeamPlayer? player = stats;
+    final String subtitle = player == null ? role : '$role · ${playerStatsLabel(player)}';
 
     Widget? trailing;
     if (member.isMe && !member.isCaptain) {
@@ -373,8 +418,8 @@ class _MemberTile extends ConsumerWidget {
   }
 }
 
-/// Kadro 7 kişiye ulaşmadıysa gösterilen ilerleme kartı. Kaptan için
-/// "Davet et" düğmesi de içerir.
+/// Kadro 7 kişiye ulaşmadıysa gösterilen ilerleme kartı. Davet düğmesi
+/// hemen altındaki "Kadro" başlığında.
 class RosterProgressCard extends StatelessWidget {
   const RosterProgressCard({super.key, required this.team, required this.isCaptain});
 
@@ -403,12 +448,6 @@ class RosterProgressCard extends StatelessWidget {
                     style: theme.textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w800),
                   ),
                 ),
-                if (isCaptain)
-                  FilledButton.tonalIcon(
-                    onPressed: () => showTeamInviteSheet(context, team),
-                    icon: const Icon(Icons.person_add_alt_1_rounded, size: 18),
-                    label: const Text('Davet et'),
-                  ),
               ],
             ),
             const SizedBox(height: 10),

@@ -51,11 +51,12 @@ class _MainShellState extends ConsumerState<MainShell> {
     PushService.onNotificationTap = _openFromNotification;
     WidgetsBinding.instance.addPostFrameCallback((_) {
       PushService.consumePendingTap();
+      unawaited(PushService.askPermission());
       _openInviteLink();
     });
 
     // Takım davet bağlantısı: uygulama kapalıyken dokunulan bağlantı
-    // açılışta, açıkken dokunulan anında "hangi isim sensin?" ekranını açar.
+    // açılışta, açıkken dokunulan anında katılma ekranını açar.
     InviteLinkService.pendingCode.addListener(_openInviteLink);
 
     // Canlı yenileme: rakip teklifi kabul edince, skor girince vb. kullanıcı
@@ -68,6 +69,8 @@ class _MainShellState extends ConsumerState<MainShell> {
       onResume: () {
         _refreshLive();
         _startPolling();
+        // İlk açılışta sorulamadan çıkıldıysa şimdi sor.
+        unawaited(PushService.askPermission());
       },
       onPause: _stopPolling,
     );
