@@ -42,7 +42,7 @@ class BlockedUsersScreen extends ConsumerWidget {
                 icon: Icons.block_rounded,
                 title: 'Engellediğin kimse yok',
                 message:
-                    'Bir kaleciyi veya takımı ⋮ menüsünden engelleyebilirsin.',
+                    'Bir oyuncuyu, kaleciyi veya takımı ⋮ menüsünden engelleyebilirsin.',
               ),
             );
           }

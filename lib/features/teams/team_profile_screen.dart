@@ -4,9 +4,11 @@ import 'package:intl/intl.dart';
 
 import '../../core/utils/match_errors.dart';
 import '../../core/widgets/common_widgets.dart';
+import '../../core/widgets/player_avatar.dart';
 import '../../models/models.dart';
 import '../../state/app_providers.dart';
 import '../../state/team_providers.dart';
+import '../players/player_profile_screen.dart';
 import 'match_detail_screen.dart';
 import 'widgets/match_history_tile.dart';
 import 'widgets/team_members_section.dart';
@@ -355,7 +357,7 @@ class _TeamHeader extends StatelessWidget {
   }
 }
 
-/// Takıma dışarıdan bakanların gördüğü kadro: isim ve maç/gol/asist
+/// Takıma dışarıdan bakanların gördüğü kadro: fotoğraf, isim ve maç/gol/asist
 /// (gol sayısına göre sıralı).
 class _PublicRoster extends StatelessWidget {
   const _PublicRoster({required this.players});
@@ -364,21 +366,21 @@ class _PublicRoster extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final ThemeData theme = Theme.of(context);
     final List<TeamPlayer> sorted = <TeamPlayer>[...players]..sort((TeamPlayer a, TeamPlayer b) {
         final int byGoals = b.goals.compareTo(a.goals);
         return byGoals != 0 ? byGoals : b.assists.compareTo(a.assists);
       });
 
     return Card(
+      clipBehavior: Clip.antiAlias,
       child: Column(
         children: <Widget>[
           for (final TeamPlayer p in sorted)
             ListTile(
-              leading: CircleAvatar(
-                backgroundColor: theme.colorScheme.primary.withValues(alpha: 0.12),
-                child: Icon(Icons.person_rounded, color: theme.colorScheme.primary),
-              ),
+              onTap: p.userId == null
+                  ? null
+                  : () => openPlayerProfile(context, userId: p.userId),
+              leading: PlayerAvatar(url: p.avatarUrl),
               title: Text(p.fullName),
               subtitle: Text(playerStatsLabel(p)),
             ),

@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../data/moderation_repository.dart';
 import 'app_providers.dart';
 import 'auth_controller.dart';
+import 'team_providers.dart';
 
 final Provider<ModerationRepository> moderationRepositoryProvider =
     Provider<ModerationRepository>(
@@ -60,6 +61,12 @@ class ModerationActions {
     _ref.invalidate(pendingMatchesProvider);
     _ref.invalidate(notificationsProvider);
     _ref.invalidate(blockedUsersProvider);
+    // Engellenen kişinin fotoğrafı ve profili de gizlenir.
+    _ref.invalidate(playerProfileProvider);
+    _ref.invalidate(teamByIdProvider);
+    _ref.invalidate(teamRosterProvider);
+    _ref.invalidate(teamMembersProvider);
+    _ref.invalidate(pitchLeadersProvider);
   }
 }
 

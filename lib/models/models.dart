@@ -394,9 +394,11 @@ class TeamPlayer {
     this.appearances = 0,
     this.goals = 0,
     this.assists = 0,
+    this.userId,
+    this.avatarUrl,
   });
 
-  /// `team_player_stats` view satırı.
+  /// `get_team_roster` satırı.
   factory TeamPlayer.fromRow(Map<String, dynamic> row) {
     return TeamPlayer(
       id: row['player_id'] as String,
@@ -405,18 +407,24 @@ class TeamPlayer {
       appearances: (row['appearances'] as num?)?.toInt() ?? 0,
       goals: (row['goals'] as num?)?.toInt() ?? 0,
       assists: (row['assists'] as num?)?.toInt() ?? 0,
+      userId: row['user_id'] as String?,
+      avatarUrl: row['avatar_url'] as String?,
     );
   }
 
   final String id;
   final String teamId;
 
-  /// Herkese görünen ad: "Ahmet Y." Soyadın tamamı yalnızca kaptana açık
-  /// (kayıtlı olmayan kişilerin kişisel verisi, App Store 5.1).
+  /// Herkese görünen ad: "Ahmet Y."
   final String displayName;
   final int appearances;
   final int goals;
   final int assists;
+
+  /// Oyuncunun hesabı; engellenen/askıya alınan kişi için null (profili
+  /// açılamaz, fotoğrafı da gelmez).
+  final String? userId;
+  final String? avatarUrl;
 
   String get fullName => displayName;
 }
@@ -432,9 +440,11 @@ class LeaderboardEntry {
     required this.appearances,
     required this.goals,
     required this.assists,
+    this.userId,
+    this.avatarUrl,
   });
 
-  /// `pitch_player_stats` view satırı.
+  /// `get_pitch_leaders` satırı.
   factory LeaderboardEntry.fromRow(Map<String, dynamic> row) {
     return LeaderboardEntry(
       playerId: row['player_id'] as String,
@@ -444,13 +454,103 @@ class LeaderboardEntry {
       appearances: (row['appearances'] as num?)?.toInt() ?? 0,
       goals: (row['goals'] as num?)?.toInt() ?? 0,
       assists: (row['assists'] as num?)?.toInt() ?? 0,
+      userId: row['user_id'] as String?,
+      avatarUrl: row['avatar_url'] as String?,
     );
   }
 
+  /// Oyuncunun hesabı; profili bana kapalıysa null.
+  final String? userId;
+  final String? avatarUrl;
   final String playerId;
   final String name;
   final String teamId;
   final String teamName;
+  final int appearances;
+  final int goals;
+  final int assists;
+}
+
+/// Herkese açık oyuncu profili (`get_player_profile`).
+@immutable
+class PlayerProfile {
+  const PlayerProfile({
+    required this.userId,
+    required this.displayName,
+    this.avatarUrl,
+    this.isMe = false,
+    this.appearances = 0,
+    this.goals = 0,
+    this.assists = 0,
+    this.teams = const <PlayerTeam>[],
+    this.goalkeeper,
+  });
+
+  factory PlayerProfile.fromJson(Map<String, dynamic> json, {Goalkeeper? goalkeeper}) {
+    final Map<String, dynamic> totals =
+        (json['totals'] as Map<String, dynamic>?) ?? const <String, dynamic>{};
+    final String name = ((json['display_name'] as String?) ?? '').trim();
+    return PlayerProfile(
+      userId: json['user_id'] as String,
+      displayName: name.isEmpty ? 'Japon Kale oyuncusu' : name,
+      avatarUrl: json['avatar_url'] as String?,
+      isMe: (json['is_me'] as bool?) ?? false,
+      appearances: (totals['appearances'] as num?)?.toInt() ?? 0,
+      goals: (totals['goals'] as num?)?.toInt() ?? 0,
+      assists: (totals['assists'] as num?)?.toInt() ?? 0,
+      teams: ((json['teams'] as List<dynamic>?) ?? const <dynamic>[])
+          .map((dynamic t) => PlayerTeam.fromJson(t as Map<String, dynamic>))
+          .toList(growable: false),
+      goalkeeper: goalkeeper,
+    );
+  }
+
+  final String userId;
+
+  /// "Ahmet Y."
+  final String displayName;
+  final String? avatarUrl;
+  final bool isMe;
+
+  /// Tüm takımlardaki toplam (ayrıldıkları dahil).
+  final int appearances;
+  final int goals;
+  final int assists;
+
+  /// Şu an oynadığı takımlar.
+  final List<PlayerTeam> teams;
+
+  /// Kaleci ilanı varsa.
+  final Goalkeeper? goalkeeper;
+}
+
+/// Oyuncu profilindeki bir takım.
+@immutable
+class PlayerTeam {
+  const PlayerTeam({
+    required this.teamId,
+    required this.teamName,
+    required this.pitchName,
+    this.isCaptain = false,
+    this.appearances = 0,
+    this.goals = 0,
+    this.assists = 0,
+  });
+
+  factory PlayerTeam.fromJson(Map<String, dynamic> json) => PlayerTeam(
+        teamId: json['team_id'] as String,
+        teamName: (json['team_name'] as String?) ?? '',
+        pitchName: (json['pitch_name'] as String?) ?? '',
+        isCaptain: (json['is_captain'] as bool?) ?? false,
+        appearances: (json['appearances'] as num?)?.toInt() ?? 0,
+        goals: (json['goals'] as num?)?.toInt() ?? 0,
+        assists: (json['assists'] as num?)?.toInt() ?? 0,
+      );
+
+  final String teamId;
+  final String teamName;
+  final String pitchName;
+  final bool isCaptain;
   final int appearances;
   final int goals;
   final int assists;

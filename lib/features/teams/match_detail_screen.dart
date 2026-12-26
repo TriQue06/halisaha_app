@@ -9,6 +9,7 @@ import '../../models/models.dart';
 import '../../state/app_providers.dart';
 import '../../state/team_providers.dart';
 import '../moderation/report_action_sheet.dart';
+import '../players/player_profile_screen.dart';
 import 'lineup_picker_screen.dart';
 import 'match_result_screen.dart';
 import 'widgets/result_confirmation_card.dart';
@@ -226,7 +227,18 @@ class _LineupSection extends StatelessWidget {
                         ?.copyWith(color: theme.colorScheme.onSurfaceVariant),
                   ),
                 ),
-                Expanded(child: Text(p.name, overflow: TextOverflow.ellipsis)),
+                Expanded(
+                  child: GestureDetector(
+                    behavior: HitTestBehavior.opaque,
+                    onTap: p.playerId.isEmpty
+                        ? null
+                        : () => openPlayerProfile(context, playerId: p.playerId),
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(vertical: 6),
+                      child: Text(p.name, overflow: TextOverflow.ellipsis),
+                    ),
+                  ),
+                ),
                 if (p.goals > 0) _StatChip(icon: Icons.sports_soccer_rounded, value: p.goals),
                 if (p.assists > 0)
                   _StatChip(icon: Icons.assistant_direction_outlined, value: p.assists),

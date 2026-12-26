@@ -98,6 +98,14 @@ class _AvatarEditorSheetState extends ConsumerState<_AvatarEditorSheet> {
                   style: theme.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w800),
                 ),
               ),
+              Padding(
+                padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
+                child: Text(
+                  'Diğer kullanıcılar fotoğrafını görebilir.',
+                  style: theme.textTheme.bodySmall
+                      ?.copyWith(color: theme.colorScheme.onSurfaceVariant),
+                ),
+              ),
               if (_isBusy)
                 const Padding(
                   padding: EdgeInsets.all(24),

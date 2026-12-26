@@ -72,6 +72,19 @@ final AutoDisposeFutureProviderFamily<List<UpcomingMatch>, String> teamUpcomingM
   return ref.watch(teamRepositoryProvider).fetchUpcomingMatches(teamId);
 });
 
+/// Oyuncu profili anahtarı: kullanıcı ya da kadro satırı.
+typedef PlayerProfileKey = ({String? userId, String? playerId});
+
+/// Herkese açık oyuncu profili (gizliyse null).
+final AutoDisposeFutureProviderFamily<PlayerProfile?, PlayerProfileKey> playerProfileProvider =
+    FutureProvider.autoDispose.family<PlayerProfile?, PlayerProfileKey>(
+        (Ref ref, PlayerProfileKey key) {
+  ref.watch(sessionProvider);
+  return ref
+      .watch(teamRepositoryProvider)
+      .fetchPlayerProfile(userId: key.userId, playerId: key.playerId);
+});
+
 /// Saha krallık listesi anahtarı.
 typedef PitchLeadersKey = ({String pitchId, bool byAssists});
 

@@ -117,7 +117,7 @@ Future<void> showReportSheet(
       content: Text(
         'En geç 24 saat içinde inceleyeceğiz.\n\n'
         '$displayName kullanıcısını engellemek ister misin? Engellersen '
-        'kaleci profilini ve takımlarını bir daha görmezsin, birbirinize maç '
+        'profilini ve takımlarını bir daha görmezsin, birbirinize maç '
         'teklifi gönderemezsiniz.',
       ),
       actions: <Widget>[
@@ -150,7 +150,7 @@ Future<void> confirmBlock(
     builder: (BuildContext dialogContext) => AlertDialog(
       title: Text('$displayName engellensin mi?'),
       content: const Text(
-        '• Kaleci profili ve takımları sana görünmez, sen de ona görünmezsin.\n'
+        '• Profili, fotoğrafı ve takımları sana görünmez, sen de ona görünmezsin.\n'
         '• Birbirinize maç teklifi gönderemezsiniz.\n'
         '• Aranızda devam eden maçlar iptal edilir.\n\n'
         'Engeli istediğin zaman Ayarlar → Engellenen kullanıcılar\'dan '

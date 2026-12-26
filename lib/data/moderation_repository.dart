@@ -23,7 +23,8 @@ enum ReportReason {
 enum ReportContext {
   goalkeeper('goalkeeper'),
   team('team'),
-  match('match');
+  match('match'),
+  player('player');
 
   const ReportContext(this.code);
 

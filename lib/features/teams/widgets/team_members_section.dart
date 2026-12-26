@@ -7,9 +7,11 @@ import '../../../core/services/invite_link_service.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/utils/match_errors.dart';
 import '../../../core/widgets/common_widgets.dart';
+import '../../../core/widgets/player_avatar.dart';
 import '../../../core/widgets/whatsapp_icon.dart';
 import '../../../models/models.dart';
 import '../../../state/team_providers.dart';
+import '../../players/player_profile_screen.dart';
 
 /// Uygulamayı indirme sayfası (QR afişindekiyle aynı).
 const String kAppDownloadUrl = 'https://trique06.github.io/halisaha_app/indir/';
@@ -199,8 +201,9 @@ String playerStatsLabel(TeamPlayer p) =>
 
 /// Üyenin istatistik satırı (maç/gol/asist).
 ///
-/// Sunucu kaptan için `player_id` döndürmüyor. Kadro yalnızca kaptan ve
-/// üyelerden oluştuğu için, hiçbir üyeye bağlı olmayan tek satır kaptanındır.
+/// Kaptanın `player_id`'si gelmezse (1.3.0 öncesi sunucu): kadro yalnızca
+/// kaptan ve üyelerden oluştuğu için, hiçbir üyeye bağlı olmayan tek satır
+/// kaptanındır.
 TeamPlayer? playerForMember(
   TeamMember member,
   List<TeamMember> members,
@@ -277,6 +280,7 @@ class TeamMembersSection extends ConsumerWidget {
           Padding(
             padding: const EdgeInsets.symmetric(horizontal: 16),
             child: Card(
+              clipBehavior: Clip.antiAlias,
               child: Column(
                 children: <Widget>[
                   for (final TeamMember m in members)
@@ -321,7 +325,6 @@ class _MemberTile extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final ThemeData theme = Theme.of(context);
     final String role = member.isCaptain ? 'Kaptan' : 'Üye';
     final TeamPlayer? player = stats;
     final String subtitle = player == null ? role : '$role · ${playerStatsLabel(player)}';
@@ -346,15 +349,10 @@ class _MemberTile extends ConsumerWidget {
     }
 
     return ListTile(
-      leading: CircleAvatar(
-        backgroundColor: theme.colorScheme.primary.withValues(alpha: 0.12),
-        foregroundImage: (member.avatarUrl?.isNotEmpty ?? false)
-            ? NetworkImage(member.avatarUrl!)
-            : null,
-        child: Icon(
-          member.isCaptain ? Icons.star_rounded : Icons.person_rounded,
-          color: theme.colorScheme.primary,
-        ),
+      onTap: () => openPlayerProfile(context, userId: member.userId),
+      leading: PlayerAvatar(
+        url: member.avatarUrl,
+        icon: member.isCaptain ? Icons.star_rounded : Icons.person_rounded,
       ),
       title: Text(member.isMe ? '${member.displayName} (sen)' : member.displayName),
       subtitle: Text(subtitle),

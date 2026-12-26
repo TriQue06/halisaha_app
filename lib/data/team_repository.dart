@@ -49,15 +49,34 @@ class TeamRepository {
     return row == null ? null : SupabaseRepository.teamFromRow(row);
   }
 
-  /// Aktif kadro, oyuncu başına maç / gol / asist ile.
+  /// Aktif kadro: fotoğraf ve oyuncu başına maç / gol / asist ile.
   Future<List<TeamPlayer>> fetchRoster(String teamId) async {
-    final List<Map<String, dynamic>> rows = await _client
-        .from('team_player_stats')
+    final List<dynamic> rows = await _client.rpc<List<dynamic>>(
+      'get_team_roster',
+      params: <String, dynamic>{'p_team_id': teamId},
+    );
+    return rows
+        .map((dynamic r) => TeamPlayer.fromRow(r as Map<String, dynamic>))
+        .toList(growable: false);
+  }
+
+  /// Oyuncu profili; engellenen, silinmiş ya da hesabı olmayan oyuncu için
+  /// null. Kaleci ilanı varsa onunla birlikte gelir.
+  Future<PlayerProfile?> fetchPlayerProfile({String? userId, String? playerId}) async {
+    final dynamic json = await _client.rpc<dynamic>(
+      'get_player_profile',
+      params: <String, dynamic>{'p_user_id': userId, 'p_player_id': playerId},
+    );
+    if (json is! Map<String, dynamic>) return null;
+    final Map<String, dynamic>? keeper = await _client
+        .from('goalkeeper_profiles')
         .select()
-        .eq('team_id', teamId)
-        .eq('is_active', true)
-        .order('display_name');
-    return rows.map(TeamPlayer.fromRow).toList(growable: false);
+        .eq('id', json['user_id'] as String)
+        .maybeSingle();
+    return PlayerProfile.fromJson(
+      json,
+      goalkeeper: keeper == null ? null : Goalkeeper.fromRow(keeper),
+    );
   }
 
 
@@ -78,17 +97,18 @@ class TeamRepository {
     required bool byAssists,
     int limit = 10,
   }) async {
-    final String column = byAssists ? 'assists' : 'goals';
-    final List<Map<String, dynamic>> rows = await _client
-        .from('pitch_player_stats')
-        .select()
-        .eq('pitch_id', pitchId)
-        .gt(column, 0)
-        .order(column, ascending: false)
-        // Eşitlikte daha az maçta yapan önde.
-        .order('appearances')
-        .limit(limit);
-    return rows.map(LeaderboardEntry.fromRow).toList(growable: false);
+    // Eşitlikte daha az maçta yapan önde (sıralamayı sunucu yapıyor).
+    final List<dynamic> rows = await _client.rpc<List<dynamic>>(
+      'get_pitch_leaders',
+      params: <String, dynamic>{
+        'p_pitch_id': pitchId,
+        'p_by_assists': byAssists,
+        'p_limit': limit,
+      },
+    );
+    return rows
+        .map((dynamic r) => LeaderboardEntry.fromRow(r as Map<String, dynamic>))
+        .toList(growable: false);
   }
 
   // -------------------------------------------------------------------

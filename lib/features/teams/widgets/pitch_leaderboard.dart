@@ -2,8 +2,10 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/widgets/common_widgets.dart';
+import '../../../core/widgets/player_avatar.dart';
 import '../../../models/models.dart';
 import '../../../state/team_providers.dart';
+import '../../players/player_profile_screen.dart';
 import '../team_profile_screen.dart';
 
 /// Sahanın gol krallığı / asist krallığı (ilk 10).
@@ -68,24 +70,34 @@ class _PitchLeaderboardState extends ConsumerState<PitchLeaderboard> {
                   for (int i = 0; i < rows.length; i++)
                     ListTile(
                       dense: true,
-                      onTap: () => Navigator.of(context).push(
-                        MaterialPageRoute<void>(
-                          builder: (_) => TeamProfileScreen(teamId: rows[i].teamId),
-                        ),
-                      ),
-                      leading: CircleAvatar(
-                        radius: 14,
-                        backgroundColor: i == 0
-                            ? const Color(0xFFF5B301)
-                            : theme.colorScheme.surfaceContainerHighest,
-                        child: Text(
-                          '${i + 1}',
-                          style: TextStyle(
-                            fontSize: 12,
-                            fontWeight: FontWeight.w900,
-                            color: i == 0 ? Colors.black : theme.colorScheme.onSurface,
+                      // Profili kapalıysa takım sayfası açılır.
+                      onTap: () => rows[i].userId != null
+                          ? openPlayerProfile(context, userId: rows[i].userId)
+                          : Navigator.of(context).push(
+                              MaterialPageRoute<void>(
+                                builder: (_) => TeamProfileScreen(teamId: rows[i].teamId),
+                              ),
+                            ),
+                      leading: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: <Widget>[
+                          CircleAvatar(
+                            radius: 14,
+                            backgroundColor: i == 0
+                                ? const Color(0xFFF5B301)
+                                : theme.colorScheme.surfaceContainerHighest,
+                            child: Text(
+                              '${i + 1}',
+                              style: TextStyle(
+                                fontSize: 12,
+                                fontWeight: FontWeight.w900,
+                                color: i == 0 ? Colors.black : theme.colorScheme.onSurface,
+                              ),
+                            ),
                           ),
-                        ),
+                          const SizedBox(width: 8),
+                          PlayerAvatar(url: rows[i].avatarUrl, radius: 17),
+                        ],
                       ),
                       title: Text(rows[i].name, overflow: TextOverflow.ellipsis),
                       subtitle: Text(

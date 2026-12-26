@@ -12,11 +12,15 @@ class GoalkeeperCard extends StatelessWidget {
     super.key,
     required this.goalkeeper,
     required this.onContact,
+    this.onOpenProfile,
     this.menu,
   });
 
   final Goalkeeper goalkeeper;
   final VoidCallback onContact;
+
+  /// Fotoğrafa ya da isme dokununca oyuncu profili açılır.
+  final VoidCallback? onOpenProfile;
 
   /// Sağ üstteki menü (rapor et / engelle).
   final Widget? menu;
@@ -34,43 +38,50 @@ class GoalkeeperCard extends StatelessWidget {
             Row(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: <Widget>[
-                _GoalkeeperAvatar(goalkeeper: goalkeeper),
+                GestureDetector(
+                  onTap: onOpenProfile,
+                  child: _GoalkeeperAvatar(goalkeeper: goalkeeper),
+                ),
                 const SizedBox(width: 12),
                 Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: <Widget>[
-                      Row(
-                        children: <Widget>[
-                          Flexible(
-                            child: Text(
-                              goalkeeper.fullName,
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: theme.textTheme.titleMedium
-                                  ?.copyWith(fontWeight: FontWeight.w800),
-                            ),
-                          ),
-                          // Doğum tarihi isteğe bağlı; bilinmiyorsa yaş yazılmaz
-                          // ("0" görünüyordu).
-                          if (goalkeeper.age > 0) ...<Widget>[
-                            const SizedBox(width: 6),
-                            Text(
-                              '· ${goalkeeper.age}',
-                              style: theme.textTheme.bodyMedium?.copyWith(
-                                color: theme.colorScheme.onSurfaceVariant,
-                                fontWeight: FontWeight.w600,
+                  child: GestureDetector(
+                    behavior: HitTestBehavior.opaque,
+                    onTap: onOpenProfile,
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: <Widget>[
+                        Row(
+                          children: <Widget>[
+                            Flexible(
+                              child: Text(
+                                goalkeeper.fullName,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: theme.textTheme.titleMedium
+                                    ?.copyWith(fontWeight: FontWeight.w800),
                               ),
                             ),
+                            // Doğum tarihi isteğe bağlı; bilinmiyorsa yaş yazılmaz
+                            // ("0" görünüyordu).
+                            if (goalkeeper.age > 0) ...<Widget>[
+                              const SizedBox(width: 6),
+                              Text(
+                                '· ${goalkeeper.age}',
+                                style: theme.textTheme.bodyMedium?.copyWith(
+                                  color: theme.colorScheme.onSurfaceVariant,
+                                  fontWeight: FontWeight.w600,
+                                ),
+                              ),
+                            ],
                           ],
-                        ],
-                      ),
-                      const SizedBox(height: 4),
-                      RatingStars(
-                        rating: goalkeeper.rating,
-                        ratingCount: goalkeeper.ratingCount,
-                      ),
-                    ],
+                        ),
+                        const SizedBox(height: 4),
+                        RatingStars(
+                          rating: goalkeeper.rating,
+                          ratingCount: goalkeeper.ratingCount,
+                        ),
+                      ],
+                    ),
                   ),
                 ),
                 if (goalkeeper.isAvailable)
